@@ -74,6 +74,9 @@ namespace wxl::vulkan::render::core {
         /// Frees @p slot once the GPU is past the frame being recorded.
         void RemoveImage(uint32_t slot, Frames& frames);
 
+        /// Frees @p slot now: the caller knows the GPU no longer reads it (a set of its own with its own frames).
+        void FreeImage(uint32_t slot);
+
         /// The slot of the sampler for @p key, made the first time. kNoSlot when full.
         uint32_t Sampler(const SamplerKey& key);
 

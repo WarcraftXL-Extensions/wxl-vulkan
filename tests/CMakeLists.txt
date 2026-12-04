@@ -18,6 +18,10 @@ wxl_vulkan_add_test(wxl-vulkan-gx-stream-x86 SOURCES extension/GxStreamTest.cpp 
 wxl_vulkan_ms_asm(wxl-vulkan-gx-stream-x86)
 wxl_vulkan_add_test(wxl-vulkan-gx-capture-x86 SOURCES extension/GxCaptureTest.cpp LINK wxl-vulkan-capture wxl-vulkan-dep-doctest STANDARD 20)
 
+# The slots of the client's device vtable the extension lays (extension/src/gx/device/VtableSlots.hpp, read without the SDK).
+wxl_vulkan_add_test(wxl-vulkan-device-slots-x86 SOURCES extension/VTableTest.cpp LINK wxl-vulkan-dep-doctest STANDARD 20)
+target_include_directories(wxl-vulkan-device-slots-x86 PRIVATE "${PROJECT_SOURCE_DIR}/extension/src")
+
 # A present's way to the screen accounted on made-up frame statistics (the switch's display).
 wxl_vulkan_add_test(wxl-vulkan-switch-latency-x86 SOURCES extension/SwitchLatencyTest.cpp LINK wxl-vulkan-switch wxl-vulkan-dep-doctest STANDARD 20)
 
@@ -25,3 +29,7 @@ wxl_vulkan_add_test(wxl-vulkan-switch-latency-x86 SOURCES extension/SwitchLatenc
 # switch from end to end without Wow.exe, is not built here: it drives the host's engine (wxl-host64.exe) with this plugin
 # loaded through the host's terminal link (wxl/host/terminal/TerminalLink.hpp, the wxl-host-terminal-link library), which the
 # WarcraftXLHost package does not carry.
+#
+# plugin/PluginIntegrationTest.cpp (with plugin/ConsumerProtocol.hpp), the Vulkan plugin's services for other plugins used by
+# the x64 consumer plugin (plugin/ConsumerTestPlugin.cpp, wxl-vulkan-consumer-test64 of the x64 tree) through a switch
+# session, is not built here for the same reason: it starts the engine through the host's terminal link.

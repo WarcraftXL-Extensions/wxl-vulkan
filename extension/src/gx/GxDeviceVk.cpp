@@ -4,6 +4,9 @@
 // device/GxDeviceCheck.cpp, device/GxDevicePresent.cpp, and device/GxDeviceOptions.cpp.
 
 #include "gx/device/GxDeviceInternal.hpp"
+#include "gx/device/VtableSlots.hpp"
+
+#include <iterator>
 
 namespace wxl::vulkan::extension::gx::vkdevice::internal
 {
@@ -315,57 +318,60 @@ namespace wxl::vulkan::extension::gx::vkdevice::internal
         {
             Backend& b = B();
             if (b.vtableBuilt) return;
-            for (uint32_t i = 0; i < kVtableSlots; ++i) b.vtable[i] = base[i];
-            auto& v = b.vtable;
-            v[0]  = Slot(&VkITexMarkAsUpdated);
-            v[1]  = Slot(&VkIRsSendToHw);
-            v[8]  = Slot(&VkDtor);
-            v[9]  = Slot(&VkDeviceCreateOnWindow);
-            v[10] = Slot(&VkDeviceCreate);
-            v[11] = Slot(&VkDeviceDestroy);
-            v[12] = Slot(&VkDeviceEvictResources);
-            v[13] = Slot(&VkDeviceSetFormat);
-            v[14] = Slot(&VkDeviceSetBaseMipLevel);
-            v[15] = Slot(&VkDeviceSetGammaRamp);
-            v[16] = Slot(&VkDeviceSetGamma);
-            v[17] = Slot(&VkDeviceWindow);
-            v[20] = Slot(&VkDeviceReadPixels);
-            v[21] = Slot(&VkDeviceReadDepths);
-            v[22] = Slot(&VkDeviceWM);
-            v[23] = Slot(&VkDeviceSetRenderTarget);
-            v[24] = Slot(&VkDeviceNoOp0);
-            v[25] = Slot(&VkDeviceNoOp0);
-            v[26] = Slot(&VkDeviceNoOp1);
-            v[27] = Slot(&VkDeviceCopyTex);
-            v[35] = reinterpret_cast<const void*>(kD3dCapsWindowSize);
-            v[36] = reinterpret_cast<const void*>(kD3dCapsWindowScreen);
-            v[38] = Slot(&VkScenePresent);
-            v[39] = Slot(&VkSceneClear);
-            v[40] = reinterpret_cast<const void*>(kD3dXformSetProjection);
-            v[42] = Slot(&VkDraw);
-            v[52] = Slot(&VkPoolSizeSet);
-            v[53] = Slot(&VkPoolDestroy);
-            v[54] = Slot(&VkBufLock);
-            v[55] = Slot(&VkBufUnlock);
-            v[56] = Slot(&VkBufData);
-            v[58] = Slot(&VkTexDestroy);
-            v[59] = Slot(&VkTexCopy);
-            v[60] = Slot(&VkTexStretch);
-            v[64] = Slot(&VkQueryBegin);
-            v[65] = Slot(&VkQueryEnd);
-            v[66] = Slot(&VkQueryGetParam);
-            v[67] = Slot(&VkQueryGetData);
-            v[68] = Slot(&VkShaderCreate);
-            v[69] = Slot(&VkShaderDestroy);
-            v[70] = Slot(&VkShaderConstantsSet);
-            v[71] = Slot(&VkIShaderReload);
-            v[72] = Slot(&VkIShaderCreate);
-            v[73] = Slot(&VkCursorSetVisible);
-            v[76] = Slot(&VkStereoSet);
-            v[77] = Slot(&VkStereoGetFloat);
-            v[78] = Slot(&VkStereoSet);
-            v[79] = Slot(&VkStereoGetFloat);
-            v[80] = Slot(&VkStereoGetInt);
+            // Every slot named in device/VtableSlots.hpp, the others the base device's.
+            const slots::Fill fills[] = {
+                { slots::kITexMarkAsUpdated,      Slot(&VkITexMarkAsUpdated) },
+                { slots::kIRsSendToHw,            Slot(&VkIRsSendToHw) },
+                { slots::kScalarDeletingDtor,     Slot(&VkDtor) },
+                { slots::kDeviceCreateOnWindow,   Slot(&VkDeviceCreateOnWindow) },
+                { slots::kDeviceCreate,           Slot(&VkDeviceCreate) },
+                { slots::kDeviceDestroy,          Slot(&VkDeviceDestroy) },
+                { slots::kDeviceEvictResources,   Slot(&VkDeviceEvictResources) },
+                { slots::kDeviceSetFormat,        Slot(&VkDeviceSetFormat) },
+                { slots::kDeviceSetBaseMipLevel,  Slot(&VkDeviceSetBaseMipLevel) },
+                { slots::kDeviceSetGammaRamp,     Slot(&VkDeviceSetGammaRamp) },
+                { slots::kDeviceSetGammaLevel,    Slot(&VkDeviceSetGamma) },
+                { slots::kDeviceWindow,           Slot(&VkDeviceWindow) },
+                { slots::kDeviceReadPixels,       Slot(&VkDeviceReadPixels) },
+                { slots::kDeviceReadDepths,       Slot(&VkDeviceReadDepths) },
+                { slots::kDeviceWM,               Slot(&VkDeviceWM) },
+                { slots::kDeviceSetRenderTarget,  Slot(&VkDeviceSetRenderTarget) },
+                { slots::kCaptureDepthStencil,    Slot(&VkDeviceNoOp0) },
+                { slots::kBindDepthStencil,       Slot(&VkDeviceNoOp0) },
+                { slots::kDeviceResolveDepth,     Slot(&VkDeviceNoOp1) },
+                { slots::kDeviceCopyTex,          Slot(&VkDeviceCopyTex) },
+                { slots::kCapsWindowSize,         reinterpret_cast<const void*>(kD3dCapsWindowSize) },
+                { slots::kCapsWindowSizeInScreen, reinterpret_cast<const void*>(kD3dCapsWindowScreen) },
+                { slots::kScenePresent,           Slot(&VkScenePresent) },
+                { slots::kSceneClear,             Slot(&VkSceneClear) },
+                { slots::kXformSetProjection,     reinterpret_cast<const void*>(kD3dXformSetProjection) },
+                { slots::kDraw,                   Slot(&VkDraw) },
+                { slots::kPoolSizeSet,            Slot(&VkPoolSizeSet) },
+                { slots::kPoolDestroy,            Slot(&VkPoolDestroy) },
+                { slots::kBufLock,                Slot(&VkBufLock) },
+                { slots::kBufUnlock,              Slot(&VkBufUnlock) },
+                { slots::kBufData,                Slot(&VkBufData) },
+                { slots::kTexDestroy,             Slot(&VkTexDestroy) },
+                { slots::kTexCopy,                Slot(&VkTexCopy) },
+                { slots::kTexStretch,             Slot(&VkTexStretch) },
+                { slots::kQueryBegin,             Slot(&VkQueryBegin) },
+                { slots::kQueryEnd,               Slot(&VkQueryEnd) },
+                { slots::kQueryGetParam,          Slot(&VkQueryGetParam) },
+                { slots::kQueryGetData,           Slot(&VkQueryGetData) },
+                { slots::kShaderCreate,           Slot(&VkShaderCreate) },
+                { slots::kShaderDestroy,          Slot(&VkShaderDestroy) },
+                { slots::kShaderConstantsSet,     Slot(&VkShaderConstantsSet) },
+                { slots::kIShaderReload,          Slot(&VkIShaderReload) },
+                { slots::kIShaderCreate,          Slot(&VkIShaderCreate) },
+                { slots::kCursorSetVisible,       Slot(&VkCursorSetVisible) },
+                { slots::kStereoSetConvergence,   Slot(&VkStereoSet) },
+                { slots::kStereoGetConvergence,   Slot(&VkStereoGetFloat) },
+                { slots::kStereoSetSeparation,    Slot(&VkStereoSet) },
+                { slots::kStereoGetSeparation,    Slot(&VkStereoGetFloat) },
+                { slots::kStereoEnabled,          Slot(&VkStereoGetInt) },
+            };
+            if (!slots::Lay(b.vtable.data(), base, fills, std::size(fills)))
+                wxl::Log::Error("gx switch: the device's vtable does not lay the slots of device/VtableSlots.hpp");
             b.vtableBuilt = true;
         }
 

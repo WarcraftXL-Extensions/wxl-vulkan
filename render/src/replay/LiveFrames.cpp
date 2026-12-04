@@ -215,6 +215,10 @@ namespace wxl::vulkan::render::replay {
             return false;
         }
         FlushNativeM2Uploads();
+        if (FrameHooks* hooks = m_sessionDesc.frameHooks) {
+            hooks->FrameBegun({ m_slot->commands, m_slot->index, m_report.width, m_report.height, m_frameSerial, 0 });
+            m_bound = {};  // what the hooks bound is not the replay's
+        }
         return true;
     }
 
@@ -225,6 +229,10 @@ namespace wxl::vulkan::render::replay {
             return false;
         }
         EndRendering();
+        if (FrameHooks* hooks = m_sessionDesc.frameHooks) {
+            hooks->FrameEnding({ m_slot->commands, m_slot->index, m_report.width, m_report.height, m_frameSerial, clientFrame });
+            m_bound = {};
+        }
         TransitionTexture(ActiveBackbuffer().handle, VK_IMAGE_ASPECT_COLOR_BIT, ActiveBackbufferLayout(),
                           VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, 1, 1);
         TimestampEnd();
@@ -253,6 +261,7 @@ namespace wxl::vulkan::render::replay {
         const double   submitStart = NowUs();
         const uint64_t val = m_frames->Submit(*m_slot, VK_NULL_HANDLE, VK_NULL_HANDLE, target->SubmitChain());
         if (m_trail) m_trail->Submitted(clientFrame, val);
+        if (val && m_sessionDesc.frameHooks) m_sessionDesc.frameHooks->FrameSubmitted(val);
         m_slot             = nullptr;
         t1                 = NowUs();
         times.submitUs     = t1 - submitStart;  // with the keyed mutex's acquire of the shared image

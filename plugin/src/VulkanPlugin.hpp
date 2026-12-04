@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Vulkan plugin's object: what the engine's Vulkan side was, now behind the plugin ABI (wxl/HostPluginApi.h). It holds
-// the translated programs of the game's shaders, the native programs, the GPU probe and the switch's gateway.
+// the translated programs of the game's shaders, the native programs, the GPU probe, the switch's gateway and the C
+// services the plugin publishes for other x64 plugins.
 //
 // Nothing of it starts unless the terminal selected Vulkan (setting Render.VulkanBackend): a Direct3D 9 session runs no
 // probe, no shader build, no file watch and no switch thread, and does not load the Vulkan loader. The probe alone runs
@@ -16,6 +17,8 @@
 //   GameShaders.*        the game's .bls through the host's files service
 //   NativeFiles.*        the native programs' files through the host's files service
 //   GxSwitchGateway.*    the switch (plugin messages 520 to 525) and switch/*
+//   api/*                the services for other plugins: wxl.host.vulkan (published when the plugin starts with one of
+//                        the two settings on), wxl.host.rhi and wxl.host.frame (with Vulkan selected), include/wxl/*.h
 
 #pragma once
 
@@ -41,6 +44,11 @@ namespace wxl::vulkan::render::native
 
 namespace wxl::vulkan::plugin
 {
+    namespace api
+    {
+        class VulkanApis;
+    }
+
     class VulkanPlugin
     {
     public:
@@ -56,10 +64,12 @@ namespace wxl::vulkan::plugin
         /// host lacks a service the switch needs or refuses its messages; nothing is left running then (the caller stops).
         bool Start();
 
-        /// Ends the switch and the background build, and waits for the probe's thread.
+        /// Ends the switch and the background build, waits for the probe's thread, and withdraws the services for other
+        /// plugins.
         void Stop();
 
-        /// The switch's periodic lines (called by the host about every 10 seconds).
+        /// The switch's periodic lines, and the services' line when other plugins use them (called by the host about every
+        /// 10 seconds).
         void LogPeriodic();
 
     private:
@@ -84,7 +94,10 @@ namespace wxl::vulkan::plugin
         /// The probe's result, for the switch: Vulkan starts only when the terminal asks, after the start's probe (which
         /// lets the loader go).
         std::promise<void>             m_probeDone;
+        std::shared_future<void>       m_probeShared;  ///< m_probeDone's, for the switch and the services
         wxl::vulkan::render::ProbeResult            m_probeResult;
+        /// The services for other plugins; it outlives the gateway, whose sessions call it.
+        std::unique_ptr<api::VulkanApis> m_apis;
         std::unique_ptr<GxSwitchGateway> m_gateway;
         std::jthread                   m_probe;
     };

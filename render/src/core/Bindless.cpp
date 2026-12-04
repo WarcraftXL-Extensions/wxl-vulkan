@@ -158,6 +158,12 @@ namespace wxl::vulkan::render::core {
         frames.Defer([this, slot] { m_freeImages.push_back(slot); });
     }
 
+    void Bindless::FreeImage(uint32_t slot) {
+        if (slot != kNoSlot) {
+            m_freeImages.push_back(slot);
+        }
+    }
+
     uint32_t Bindless::Sampler(const SamplerKey& key) {
         auto found = m_samplerSlots.find(key);
 

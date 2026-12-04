@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The entry point of wxl-host-vulkan64.dll, the engine's Vulkan side as a host plugin (wxl/HostPluginApi.h, version 2): the
 // terminal loads it with the plugin-load call, passing its Render.* settings, when Render.VulkanBackend or Render.Probe is on.
-// The plugin speaks protocol/VulkanOpcodes.hpp with the terminal and reaches the host only through the C table.
+// The plugin speaks protocol/VulkanOpcodes.hpp with the terminal, publishes its C services for other x64 plugins
+// (include/wxl/Vulkan*Api.h, api/ApiTables.hpp) and reaches the host only through the C table.
 
 #include "HostAccess.hpp"
 #include "VulkanPlugin.hpp"

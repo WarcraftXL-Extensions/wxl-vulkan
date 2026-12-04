@@ -7,6 +7,8 @@
 #include "HostAccess.hpp"
 #include "NativeFiles.hpp"
 #include "PathText.hpp"
+#include "api/ApiTables.hpp"
+#include "api/VulkanApis.hpp"
 
 #include "wxl/host/protocol/TimingSample.hpp"
 #include "wxl/vulkan/render/legacy/Dx9ShaderLibrary.hpp"
@@ -73,6 +75,10 @@ namespace wxl::vulkan::plugin
             return true;
         }
         host::protocol::SetTimingSample(s.timingSample);
+        m_probeShared = m_probeDone.get_future().share();
+        // The services for other plugins: the GPU and the hooks always, the device's tables when the switch may run.
+        m_apis = std::make_unique<api::VulkanApis>(m_probeShared, &m_probeResult);
+        api::Publish(Host(), *m_apis, s.selected);
 
         if (s.selected)
         {
@@ -126,11 +132,12 @@ namespace wxl::vulkan::plugin
         const Settings& s = m_settings;
         GxSwitchOptions switchOptions;
         switchOptions.probe          = RenderOptions(s);
-        switchOptions.probeDone      = m_probeDone.get_future().share();
+        switchOptions.probeDone      = m_probeShared;
         switchOptions.probeResult    = &m_probeResult;
         switchOptions.shaders        = m_shaders;
         switchOptions.nativePrograms = m_nativePrograms;
         switchOptions.scheduler      = GetServices().scheduler;
+        switchOptions.apis           = m_apis.get();
         {
             // Where the switch writes the texels on their way to an image (the terminal's Render.SwitchTexelStaging).
             switchOptions.systemTexelStaging = s.systemTexelStaging;
@@ -188,6 +195,7 @@ namespace wxl::vulkan::plugin
     void VulkanPlugin::LogPeriodic()
     {
         if (m_gateway) m_gateway->LogPeriodic();
+        if (m_apis) m_apis->LogPeriodic();
     }
 
     void VulkanPlugin::Stop()
@@ -200,6 +208,12 @@ namespace wxl::vulkan::plugin
             if (m_shaders) m_shaders->Stop();
         }
         m_gateway.reset();
+        if (m_apis)
+        {
+            api::Withdraw();
+            m_apis->Stop();
+            m_apis.reset();
+        }
         m_nativePrograms.reset();
         m_shaders.reset();
     }

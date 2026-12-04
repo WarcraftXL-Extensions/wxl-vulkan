@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "wxl/host/capture/Stream.hpp"
+#include "wxl/vulkan/render/FrameHooks.hpp"
 #include "wxl/vulkan/render/GpuTelemetry.hpp"
 #include "wxl/vulkan/render/Probe.hpp"
 #include "wxl/vulkan/render/SharedImage.hpp"
@@ -67,6 +68,9 @@ namespace wxl::vulkan::render {
         /// evaluation and culling. The table registers the calling session thread with the scheduler on first use.
         /// Null: the work runs on the session thread. The table must outlive the session.
         const WXL_HostSchedulerApi* taskScheduler = nullptr;
+
+        /// What an outside caller records into each frame (FrameHooks.hpp). Null: nothing. It must outlive the session.
+        FrameHooks* frameHooks = nullptr;
     };
 
     /// One native program's figures in a frame: the passes recorded (and the host's time recording them), and

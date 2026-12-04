@@ -62,6 +62,11 @@ namespace wxl::vulkan::render::native
 
 namespace wxl::vulkan::plugin
 {
+    namespace api
+    {
+        class VulkanApis;
+    }
+
     namespace sw
     {
         class SwitchStats;
@@ -89,6 +94,9 @@ namespace wxl::vulkan::plugin
         /// through its task sets, and the switch thread is registered with it on its first use. Null: that work runs on
         /// the switch thread.
         const WXL_HostSchedulerApi* scheduler = nullptr;
+        /// The plugin's C services for other plugins (api/VulkanApis.hpp), attached to each session's Vulkan context and
+        /// called by its frames. Null: none. It outlives the gateway.
+        api::VulkanApis* apis = nullptr;
     };
 
     class GxSwitchGateway

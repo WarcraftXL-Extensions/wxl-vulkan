@@ -12,6 +12,7 @@
 #include "GxSwitchGateway.hpp"
 
 #include "HostAccess.hpp"
+#include "api/VulkanApis.hpp"
 #include "switch/SwitchRing.hpp"
 #include "switch/SwitchStats.hpp"
 #include "switch/SwitchStatus.hpp"
@@ -63,8 +64,8 @@ namespace wxl::vulkan::plugin
         }
     }
 
-    /// What a session holds, released in this order: the renderer's session, its Vulkan context, then the events and
-    /// the stream's view.
+    /// What a session holds, released in this order: the renderer's session, the plugin's services for other plugins
+    /// (detached, the device idle), its Vulkan context, then the events and the stream's view.
     struct GxSwitchGateway::Session
     {
         HANDLE                                   streamMapping = nullptr;
@@ -74,6 +75,7 @@ namespace wxl::vulkan::plugin
         HANDLE                                   doneEvent     = nullptr;
         std::unique_ptr<wxl::vulkan::render::Context>         context;
         std::unique_ptr<wxl::vulkan::render::GxSession> session;
+        api::VulkanApis*                         apis = nullptr;  ///< attached to context, when set
         gm::StreamControl*                       ctrl = nullptr;
         std::optional<sw::RingReader>            ring;
         uint32_t                                 framesInFlight = 0;  ///< Render.SwitchFramesInFlight, read at the start
@@ -87,6 +89,7 @@ namespace wxl::vulkan::plugin
         ~Session()
         {
             session.reset();
+            if (apis) apis->Detach();
             context.reset();
             if (doneEvent) CloseHandle(doneEvent);
             if (spaceEvent) CloseHandle(spaceEvent);
@@ -219,6 +222,12 @@ namespace wxl::vulkan::plugin
         desc.systemTexelStaging = m_options.systemTexelStaging;
         desc.gpuTrail           = m_options.gpuTrail;
         desc.taskScheduler      = m_options.scheduler;
+        // The other plugins' hooks and resources ride on this context (wxl.host.vulkan, wxl.host.rhi, wxl.host.frame).
+        if (m_options.apis && m_options.apis->Attach(*s->context, req.width, req.height))
+        {
+            s->apis         = m_options.apis;
+            desc.frameHooks = m_options.apis;
+        }
         req.handle0            = 0;
         req.handle1            = 0;  // the import closes both NT handles, whether it succeeds or not
         auto sessRes           = wxl::vulkan::render::GxSession::Create(*s->context, desc);
@@ -273,6 +282,7 @@ namespace wxl::vulkan::plugin
                     m_status->Fail(std::format("Resize({}x{}) failed", rszReq.width, rszReq.height), err);
                     return false;
                 }
+                if (s.apis) s.apis->Resized(rszReq.width, rszReq.height);
                 Log::Info("gx switch: resized to {}x{} (shaders/textures/pools kept)", rszReq.width, rszReq.height);
                 m_status->Running("resized");
             }
