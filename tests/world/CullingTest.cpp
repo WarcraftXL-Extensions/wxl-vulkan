@@ -2,15 +2,15 @@
 // * Frustum::FromViewProjection correctness (row-major, D3D [0,1] depth, all 6 planes, edges, behind camera, ortho)
 // * Bit-exact parity across Scalar, SSE2, AVX2, and AVX-512 (guarded by CpuFeatures) over edge sizes and 50,000 AABBs
 // * Visibility flag / layer mask filtering & attached child inheriting root visibility via BoundsSoA
-// * 50,000 AABB performance benchmark verifying < 0.3 ms (single-threaded and through the host scheduler table).
+// * 50,000 AABB performance benchmark verifying < 0.3 ms (single-threaded and through a task-set table).
 // The parallel parity tests are in CullingParallelTest.cpp.
 
 #include <doctest/doctest.h>
 
 #include "CullingTestSupport.hpp"
+#include "support/ThreadScheduler.hpp"
 #include "wxl/host/cpu/Features.hpp"
 #include "wxl/host/kernels/Kernels.hpp"
-#include "wxl/host/runtime/Scheduler.hpp"
 #include "wxl/vulkan/world/Culling.hpp"
 #include "wxl/vulkan/world/WorldRegistry.hpp"
 
@@ -339,11 +339,8 @@ TEST_CASE("50,000 AABBs frustum culling benchmark (< 0.3 ms target)") {
     const auto st1 = std::chrono::steady_clock::now();
     const double stMs = std::chrono::duration<double, std::milli>(st1 - st0).count() / static_cast<double>(kIters);
 
-    wxl::host::runtime::ThreadPlan plan;
     const unsigned hardware = std::thread::hardware_concurrency();
-    plan.workers            = hardware > 1u ? hardware - 1u : 1u;
-    wxl::host::runtime::Scheduler scheduler;
-    scheduler.Start(plan, wxl::host::runtime::IoPlan{}, 0u);
+    wxl::vulkan::test::ThreadScheduler scheduler(hardware > 1u ? hardware - 1u : 1u);
     const WXL_HostSchedulerApi* table = scheduler.Table();
     for (int i = 0; i < kWarmup; ++i) {
         CullVisible(bounds, mainFrustum, VisibilityBits::Visible, VisibilityBits::Culled, mtRes, table, 4096u);

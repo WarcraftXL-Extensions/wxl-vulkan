@@ -1,9 +1,10 @@
 // wxl-modern-adt's retail height fog as a native program, "wxl-modern-adt/fog" (its shaders/native/fog.hlsl, which includes
 // its shaders/RetailFog.hlsli, built here by DXC with the flags of NativeShaders.cmake, as that extension's build does), run
 // by the runner (replay/NativePasses.cpp) over the window's depth (kNativePassReadsDepth) and blended by its alpha
-// (kNativePassBlend), against its CPU twin of the same checkout: src/fog/RetailFogModel.cpp (the fog, held by that
-// extension's tests to the retail disassembly and to its Direct3D 9 program) with src/fog/RetailFogPixel.hpp (the pixel's
-// position from the depth, the blend), the fog style applied by src/fog/FogStyles.cpp.
+// (kNativePassBlend), against its CPU twin: the record made by wxl-modern-scene's src/fog/RetailFogModel.cpp (the fog the
+// scene publishes in wxl.scene.fog, held by its tests to the retail disassembly), the fog style applied by its
+// src/fog/FogStyles.cpp, then shaded by wxl-modern-adt's src/fog/RetailFogPixel.hpp (the pixel's position from the depth,
+// the blend, held by that extension's tests to its Direct3D 9 program).
 //
 // The scene: 128x128, cells of 4x4 pixels, each cleared to a colour of its own and given a depth of its own by a draw that
 // writes no colour (a full-cell quad at z 0 under a viewport whose depth range is that cell's depth: the depth written is
@@ -21,9 +22,9 @@
 #include "wxl/host/capture/Writer.hpp"
 #include "wxl/vulkan/render/GxReplay.hpp"
 
+#include "RetailFogPixel.hpp"
 #include "fog/FogStyles.hpp"
 #include "fog/RetailFogModel.hpp"
-#include "fog/RetailFogPixel.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -36,6 +37,8 @@
 namespace {
     namespace cap = wxl::host::capture;
     namespace fog = wxl_modern_adt::fog;
+    namespace model = scene::fog;
+    static_assert(sizeof(fog::FogRecord::f) == sizeof(model::FogRecord::f), "the scene's record is the one the pixel reads");
 
     WXL_LightRgb Rgb(uint32_t c) { return { ((c >> 16) & 0xFF) / 255.0f, ((c >> 8) & 0xFF) / 255.0f, (c & 0xFF) / 255.0f }; }
 
@@ -94,23 +97,24 @@ namespace {
     constexpr float kNear = 0.2f, kFar = 1000.0f;
 
     void Prepare(FogCase& c, uint32_t w, uint32_t h) {
-        fog::FogScene scene;
-        scene.cameraZ  = c.cameraZ;
-        scene.farClip  = kFar;
-        scene.sunDir[0] = 0.5f, scene.sunDir[1] = 0.0f, scene.sunDir[2] = 0.8660254f;
+        model::FogScene env;
+        env.cameraZ  = c.cameraZ;
+        env.farClip  = kFar;
+        env.sunDir[0] = 0.5f, env.sunDir[1] = 0.0f, env.sunDir[2] = 0.8660254f;
         if (c.viewEnd) {
-            scene.viewStart = 300.0f, scene.viewEnd = 600.0f;
-            scene.viewColour[0] = 0.52f, scene.viewColour[1] = 0.6f, scene.viewColour[2] = 0.86f;
+            env.viewStart = 300.0f, env.viewEnd = 600.0f;
+            env.viewColour[0] = 0.52f, env.viewColour[1] = 0.6f, env.viewColour[2] = 0.86f;
         }
         WXL_LightState light = c.light;
         if (c.styled) {
-            fog::styles::Style s;
+            model::styles::Style s;
             s.density = 1.5f, s.heightDensity = 2.5f, s.height = 25.0f, s.heightScaler = 0.5f;
             s.colour[0] = 0.78f, s.colour[1] = 0.74f, s.colour[2] = 0.96f, s.colourMix = 0.4f;
             s.heightColour[0] = 0.9f, s.heightColour[1] = 0.86f, s.heightColour[2] = 1.0f, s.heightColourMix = 0.5f;
-            fog::styles::Apply(s, light);
+            model::styles::Apply(s, light);
         }
-        c.record = fog::RecordOf(light, scene);
+        const model::FogRecord made = model::RecordOf(light, env);
+        std::memcpy(c.record.f, made.f, sizeof c.record.f);
         // The client's projection (CGxDevice::m_projNative, Direct3D's: z' = far / (far - near) - near far / (far - near) / z).
         const float yScale = 1.0f / std::tan(0.5f * 0.8726646f);
         c.frame.depthRange[0] = 0.0f, c.frame.depthRange[1] = 1.0f;

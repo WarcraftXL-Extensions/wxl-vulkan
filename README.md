@@ -17,6 +17,7 @@ settings) and the x86 tree through the WarcraftXL SDK.
 | `world/` | the ECS registry, culling, ADT tiles (`wxl/vulkan/world`) | x64 |
 | `animation/` | the M2 animation engine (`wxl/vulkan/animation`) | x64 |
 | `render/` | the Vulkan renderer libraries, its native programs and tools (`wxl/vulkan/render`) | x64 |
+| `tools/mpq/` | the client's MPQ archives, read only, for the offline tools and the tests (`wxl/vulkan/mpq`) | x64 |
 | `plugin/` | the host plugin `wxl-host-vulkan64.dll` | x64 |
 | `extension/` | the extension `wxl-vulkan` and its `wxl.json` | x86 |
 | `tests/` | the tests of all of the above | both |

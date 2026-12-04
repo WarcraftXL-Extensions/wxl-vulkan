@@ -2,7 +2,7 @@
 // Verifies:
 //   1. An 80-bone animated M2 model (exceeding the legacy 64/75-bone DX9 cap) loads with GpuM2Model::isAnimated == true.
 //   2. Multi-bone weighted GPU skinning (50% bone 78 + 50% bone 79 via BDA BoneMat3x4[]) shifts rendered pixels from
-//      x = 0.0 (at t = 0 ms) to x = +1.0 (at t = 500 ms) using the runtime scheduler's task-set table.
+//      x = 0.0 (at t = 0 ms) to x = +1.0 (at t = 500 ms) using a task-set table (tests/support/ThreadScheduler.hpp).
 //   3. Zero Vulkan validation layer errors or warnings.
 
 #include <doctest/doctest.h>
@@ -15,7 +15,7 @@
 #include "wxl/vulkan/render/core/Frames.hpp"
 #include "wxl/vulkan/render/m2/M2AssetCache.hpp"
 #include "wxl/vulkan/render/m2/M2Renderer.hpp"
-#include "wxl/host/runtime/Scheduler.hpp"
+#include "support/ThreadScheduler.hpp"
 
 #include <ankerl/unordered_dense.h>
 
@@ -317,10 +317,7 @@ TEST_CASE("M2Renderer Vulkan 1.3 GPU skinning: 80-bone (>64 cap) animated mesh r
     PackNativeM2Matrix(c44, rec);
     renderer.UpsertInstances({ &rec, 1u });
 
-    wxl::host::runtime::ThreadPlan plan;
-    plan.workers = 1u;
-    wxl::host::runtime::Scheduler sched;
-    sched.Start(plan, wxl::host::runtime::IoPlan{}, 0u);
+    wxl::vulkan::test::ThreadScheduler sched(1u);
 
     auto renderAtTime = [&](uint32_t timeMs, uint64_t frameSerial, bool doUpload, uint8_t& outC32, uint8_t& outC48) {
         core::FrameSlot* slot = frames.Begin();

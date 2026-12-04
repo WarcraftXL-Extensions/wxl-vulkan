@@ -1,4 +1,4 @@
-# The x86 tests (ctest). The x64 tests sit beside their libraries (world/, animation/, render/).
+# The x86 tests (ctest). The x64 tests sit beside their libraries (m2/, world/, animation/, render/).
 if(NOT WXL_VULKAN_ARCH STREQUAL "x86")
     return()
 endif()

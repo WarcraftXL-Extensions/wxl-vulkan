@@ -13,10 +13,12 @@ wxl_vulkan_add_library(wxl-vulkan-world
         WarcraftXLHost::protocol)
 target_compile_definitions(wxl-vulkan-world PRIVATE UNICODE _UNICODE)
 
-# tests/world/CullingTest.cpp and CullingParallelTest.cpp are not built here: they start the host's runtime scheduler
-# (wxl/host/runtime/Scheduler.hpp), which the WarcraftXLHost package does not carry.
+# The culling tests run their task sets on the tests' own scheduler table (tests/support/ThreadScheduler.hpp).
 wxl_vulkan_add_test(wxl-vulkan-world-tests
     SOURCES
         ${PROJECT_SOURCE_DIR}/tests/world/WorldRegistryTest.cpp
         ${PROJECT_SOURCE_DIR}/tests/world/AdtTileTest.cpp
+        ${PROJECT_SOURCE_DIR}/tests/world/CullingTest.cpp
+        ${PROJECT_SOURCE_DIR}/tests/world/CullingParallelTest.cpp
     LINK wxl-vulkan-world wxl-vulkan-dep-doctest)
+target_include_directories(wxl-vulkan-world-tests PRIVATE ${PROJECT_SOURCE_DIR}/tests)

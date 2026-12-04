@@ -1,26 +1,23 @@
-// Batch multithreading determinism, LOD throttling, >250-bone skeleton, and real-asset smoke tests.
+// Batch multithreading determinism, LOD throttling and >250-bone skeleton tests. The real-asset smoke test is in
+// M2AnimationGameDataTest.cpp.
 
 #include <doctest/doctest.h>
 
 #include "wxl/vulkan/animation/M2AnimationSystem.hpp"
-#include "wxl/host/assets/FileSystem.hpp"
 #include "wxl/vulkan/m2/M2Asset.hpp"
-#include "wxl/host/runtime/Scheduler.hpp"
+#include "support/ThreadScheduler.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
 #include <vector>
 
 using namespace wxl::vulkan::animation;
-using namespace wxl::host::assets;
 using namespace wxl::vulkan::m2;
 
-namespace rt = wxl::host::runtime;
+using wxl::vulkan::test::ThreadScheduler;
 
 namespace {
 
@@ -63,16 +60,6 @@ namespace {
         return m;
     }
 
-    bool ReadDiskFile(const std::filesystem::path& p, std::vector<uint8_t>& out) {
-        std::ifstream f(p, std::ios::binary | std::ios::ate);
-        if (!f) return false;
-        const auto sz = f.tellg();
-        if (sz <= 0) return false;
-        out.resize(static_cast<size_t>(sz));
-        f.seekg(0);
-        return static_cast<bool>(f.read(reinterpret_cast<char*>(out.data()), sz));
-    }
-
 } // namespace
 
 TEST_CASE("M2AnimationSystem: 1,000-instance MT vs ST bit-for-bit determinism & unlimited >250 bones") {
@@ -106,11 +93,8 @@ TEST_CASE("M2AnimationSystem: 1,000-instance MT vs ST bit-for-bit determinism & 
 
     std::vector<BoneMat3x4> stCopy(stRes.boneArena.begin(), stRes.boneArena.end());
 
-    // 2. Multi-threaded evaluation through the runtime scheduler's task-set table
-    rt::ThreadPlan plan;
-    plan.workers = 3u;
-    rt::Scheduler scheduler;
-    scheduler.Start(plan, rt::IoPlan{}, 0u);
+    // 2. Multi-threaded evaluation through a task-set table
+    ThreadScheduler scheduler(3u);
 
     M2AnimationSystem     mtSys;
     const auto            t0    = std::chrono::steady_clock::now();
@@ -155,10 +139,7 @@ TEST_CASE("M2AnimationSystem: the same batches with a task-set table, with a sto
         for (uint32_t i = 0u; i < kJobs; ++i) jobs[i].anim.timeMs = static_cast<uint32_t>((i * 13u + frame * 50u) % 1000u);
     };
 
-    rt::ThreadPlan plan;
-    plan.workers = 3u;
-    rt::Scheduler scheduler;
-    scheduler.Start(plan, rt::IoPlan{}, 0u);
+    ThreadScheduler scheduler(3u);
     const WXL_HostSchedulerApi* table = scheduler.Table();
     REQUIRE(table != nullptr);
     REQUIRE(table->GetWorkerCount() == 3u);
@@ -229,123 +210,4 @@ TEST_CASE("M2AnimationSystem: Distance-based Animation LOD throttling (rate 1 / 
     CHECK(sys.CachedSlotCount() == 2u);
     sys.ClearCache();
     CHECK(sys.CachedSlotCount() == 0u);
-}
-
-TEST_CASE("M2AnimationSystem: Real-asset smoke test on loose .m2 / .skel if present") {
-    const char* envGame = std::getenv("WXL_HOST_TEST_GAME");
-    const std::filesystem::path dataRoot =
-        (envGame && envGame[0]) ? (std::filesystem::path(envGame) / "Data")
-                                : std::filesystem::path();
-    std::error_code             ec;
-    if (!std::filesystem::exists(dataRoot, ec)) {
-        MESSAGE("Skipping real-asset animation smoke test (set WXL_HOST_TEST_GAME to run)");
-        return;
-    }
-
-    std::vector<std::filesystem::path> m2Files;
-    std::vector<std::filesystem::path> skelFiles;
-    for (auto it = std::filesystem::recursive_directory_iterator(dataRoot, ec);
-         it != std::filesystem::recursive_directory_iterator() && (m2Files.size() < 12u || skelFiles.size() < 6u);
-         it.increment(ec)) {
-        if (ec || !it->is_regular_file(ec)) continue;
-        std::string ext = it->path().extension().string();
-        for (char& c : ext) {
-            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-        }
-        if (ext == ".m2" && m2Files.size() < 12u) {
-            m2Files.push_back(it->path());
-        } else if (ext == ".skel" && skelFiles.size() < 6u) {
-            skelFiles.push_back(it->path());
-        }
-    }
-
-    std::vector<uint8_t> bytes;
-    std::string          err;
-    uint32_t             evaluatedModels = 0u;
-    uint32_t             evaluatedSkels  = 0u;
-    uint32_t             maxBones        = 0u;
-
-    for (const auto& p : m2Files) {
-        if (!ReadDiskFile(p, bytes)) continue;
-        M2ModelData m;
-        if (!ParseM2(bytes, m, err) || m.bones.empty()) continue;
-
-        SkeletonEvalInput in;
-        in.model             = &m;
-        in.anim.timeMs       = 350u;
-        in.anim.globalTimeMs = 350u;
-        std::vector<Mat4>       mats(m.bones.size());
-        std::vector<BoneMat3x4> gpu(m.bones.size());
-        REQUIRE(EvaluateSkeleton(in, mats, gpu) == m.bones.size());
-        for (const BoneMat3x4& b : gpu) {
-            CHECK(std::isfinite(b.row0[0]));
-            CHECK(std::isfinite(b.row1[1]));
-            CHECK(std::isfinite(b.row2[2]));
-        }
-        maxBones = (std::max)(maxBones, static_cast<uint32_t>(m.bones.size()));
-        ++evaluatedModels;
-    }
-
-    for (const auto& p : skelFiles) {
-        if (!ReadDiskFile(p, bytes)) continue;
-        M2SkeletonData sk;
-        if (!ParseM2Skel(bytes, sk, err) || sk.bones.empty()) continue;
-
-        SkeletonEvalInput in;
-        in.skeleton          = &sk;
-        in.anim.timeMs       = 350u;
-        in.anim.globalTimeMs = 350u;
-        std::vector<Mat4>       mats(sk.bones.size());
-        std::vector<BoneMat3x4> gpu(sk.bones.size());
-        REQUIRE(EvaluateSkeleton(in, mats, gpu) == sk.bones.size());
-        for (const BoneMat3x4& b : gpu) {
-            CHECK(std::isfinite(b.row0[0]));
-            CHECK(std::isfinite(b.row1[1]));
-            CHECK(std::isfinite(b.row2[2]));
-        }
-        maxBones = (std::max)(maxBones, static_cast<uint32_t>(sk.bones.size()));
-        ++evaluatedSkels;
-    }
-
-    // If loose folders had no .skel files, mount Data via FileSystem to exercise real 252-bone HD .skel assets.
-    if (evaluatedSkels == 0u) {
-        MountOptions opt;
-        opt.dataFolder = dataRoot;
-        if (auto mounted = FileSystem::Mount(opt, 4, {})) {
-            const FileSystem&        fs = *mounted.value();
-            std::vector<std::string> archSkels;
-            fs.Enumerate("*.skel", [&](std::string_view p, const FileInfo& info) {
-                if (archSkels.size() < 4u && info.size >= (10u << 20)) {
-                    archSkels.emplace_back(p);
-                }
-            });
-            for (const std::string& p : archSkels) {
-                auto data = fs.Read(p);
-                if (!data) continue;
-                const auto span = std::span<const uint8_t>(
-                    reinterpret_cast<const uint8_t*>(data.value().data()), data.value().size());
-                M2SkeletonData sk;
-                if (!ParseM2Skel(span, sk, err) || sk.bones.empty()) continue;
-
-                SkeletonEvalInput in;
-                in.skeleton          = &sk;
-                in.anim.timeMs       = 350u;
-                in.anim.globalTimeMs = 350u;
-                std::vector<Mat4>       mats(sk.bones.size());
-                std::vector<BoneMat3x4> gpu(sk.bones.size());
-                REQUIRE(EvaluateSkeleton(in, mats, gpu) == sk.bones.size());
-                for (const BoneMat3x4& b : gpu) {
-                    CHECK(std::isfinite(b.row0[0]));
-                    CHECK(std::isfinite(b.row1[1]));
-                    CHECK(std::isfinite(b.row2[2]));
-                }
-                maxBones = (std::max)(maxBones, static_cast<uint32_t>(sk.bones.size()));
-                ++evaluatedSkels;
-            }
-        }
-    }
-
-    std::printf("[M2AnimationTest] Real-asset smoke: %u M2 + %u SKEL evaluated cleanly (maxBones=%u)\n",
-                evaluatedModels, evaluatedSkels, maxBones);
-    std::fflush(stdout);
 }

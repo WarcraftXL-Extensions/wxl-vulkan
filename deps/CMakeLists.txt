@@ -1,5 +1,5 @@
 # Vendored third-party libraries (deps/README.md), as targets. doctest exists in both trees; the others only in the x64
-# tree (the renderer and the plugin).
+# tree (the renderer, the plugin, the tools and the tests).
 
 # --- Header-only, both architectures -------------------------------------------------------------------
 add_library(wxl-vulkan-dep-doctest INTERFACE)
@@ -51,3 +51,17 @@ target_link_libraries(wxl-vulkan-dep-vma INTERFACE wxl-vulkan-dep-volk)
 
 add_library(wxl-vulkan-dep-spirv-headers INTERFACE)
 target_include_directories(wxl-vulkan-dep-spirv-headers SYSTEM INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/spirv-headers/include")
+
+# StormLib: the game's MPQ archives, read only, for wxl-vulkan-mpq (the offline tools and the tests, never the plugin).
+# Built with UNICODE: archive paths are wide strings. __STORMLIB_NO_STATIC_LINK__ keeps StormLib.h from naming its own
+# prebuilt library to MSVC's linker.
+file(GLOB_RECURSE wxl_vulkan_stormlib_sources CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/StormLib/src/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/StormLib/src/*.cpp")
+add_library(wxl-vulkan-dep-stormlib STATIC ${wxl_vulkan_stormlib_sources})
+target_include_directories(wxl-vulkan-dep-stormlib SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/StormLib/src")
+target_compile_definitions(wxl-vulkan-dep-stormlib PRIVATE _7ZIP_ST BZ_STRICT_ANSI _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE)
+target_compile_definitions(wxl-vulkan-dep-stormlib PUBLIC __STORMLIB_NO_STATIC_LINK__)
+target_link_libraries(wxl-vulkan-dep-stormlib PUBLIC wininet)
+set_target_properties(wxl-vulkan-dep-stormlib PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+wxl_vulkan_dep_options(wxl-vulkan-dep-stormlib)

@@ -1,10 +1,10 @@
-// Parallel culling through the host scheduler's task-set table (the runtime scheduler's Table()): CullVisible and
+// Parallel culling through a task-set table (tests/support/ThreadScheduler.hpp): CullVisible and
 // CullBatch give the same lists with a table and with null.
 
 #include <doctest/doctest.h>
 
 #include "CullingTestSupport.hpp"
-#include "wxl/host/runtime/Scheduler.hpp"
+#include "support/ThreadScheduler.hpp"
 #include "wxl/vulkan/world/Culling.hpp"
 
 #include <array>
@@ -44,10 +44,7 @@ TEST_CASE("Parallel CullVisible and multi-frustum CullBatch (main + 4 CSM cascad
         views[1 + c].excludeFlags      = VisibilityBits::Culled;
     }
 
-    wxl::host::runtime::ThreadPlan plan;
-    plan.workers = 3u;
-    wxl::host::runtime::Scheduler scheduler;
-    scheduler.Start(plan, wxl::host::runtime::IoPlan{}, 0u);
+    wxl::vulkan::test::ThreadScheduler scheduler(3u);
     const WXL_HostSchedulerApi* table = scheduler.Table();
 
     // Single-threaded vs parallel CullVisible parity.
@@ -107,10 +104,7 @@ TEST_CASE("CullVisible and CullBatch give the same lists with a task-set table, 
                                  VisibilityBits::Visible | VisibilityBits::ShadowCaster, VisibilityBits::Culled };
     }
 
-    wxl::host::runtime::ThreadPlan plan;
-    plan.workers = 3u;
-    wxl::host::runtime::Scheduler scheduler;
-    scheduler.Start(plan, wxl::host::runtime::IoPlan{}, 0u);
+    wxl::vulkan::test::ThreadScheduler scheduler(3u);
     const WXL_HostSchedulerApi* table = scheduler.Table();
     REQUIRE(table != nullptr);
     REQUIRE(table->GetWorkerCount() == 3u);

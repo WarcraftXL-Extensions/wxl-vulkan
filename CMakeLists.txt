@@ -2,7 +2,7 @@
 #
 # A build tree targets only one architecture:
 #   x64 -> the M2 parser (m2/), world/, animation/, the renderer (render/), the host plugin wxl-host-vulkan64 (plugin/),
-#          the tools and their tests;
+#          the tools, the archive reader of the tools and the tests (tools/mpq/), and their tests;
 #   x86 -> the extension wxl-vulkan (extension/) and its tests.
 # build.sh builds both from Linux (clang for mingw-w64: cmake/toolchain/mingw-x86_64.cmake and the SDK's mingw-i686.cmake).
 # The host is reached only through its installed package WarcraftXLHost; the x86 tree also needs the WarcraftXL SDK.
@@ -47,6 +47,7 @@ else()
 endif()
 
 if(WXL_VULKAN_ARCH STREQUAL "x64")
+    add_subdirectory(tools/mpq)
     add_subdirectory(m2)
     add_subdirectory(world)
     add_subdirectory(animation)

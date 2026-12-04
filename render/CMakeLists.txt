@@ -237,9 +237,8 @@ wxl_vulkan_add_test(wxl-vulkan-render-m2-lod-tests
     LINK wxl-vulkan-render-m2 wxl-vulkan-dep-doctest)
 target_include_directories(wxl-vulkan-render-m2-lod-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
-# Vulkan 1.3 GPU validation tests for M2AssetCache + M2Renderer + skinning + LOD/IGN dissolve.
-# tests/render/M2SkinningGpuTest.cpp is not built here: it starts the host's runtime scheduler
-# (wxl/host/runtime/Scheduler.hpp), which the WarcraftXLHost package does not carry.
+# Vulkan 1.3 GPU validation tests for M2AssetCache + M2Renderer + skinning + LOD/IGN dissolve. The skinning test animates
+# through the tests' own scheduler table (tests/support/ThreadScheduler.hpp).
 wxl_vulkan_add_test(wxl-vulkan-render-m2-gpu-tests
     SOURCES
         ${wxl_vulkan_render_tests}/M2AssetCacheGpuTest.cpp
@@ -248,7 +247,9 @@ wxl_vulkan_add_test(wxl-vulkan-render-m2-gpu-tests
         ${wxl_vulkan_render_tests}/M2StateSyncGpuTest.cpp
         ${wxl_vulkan_render_tests}/M2CharacterGpuTest.cpp
         ${wxl_vulkan_render_tests}/M2MaterialsTranspGpuTest.cpp
+        ${wxl_vulkan_render_tests}/M2SkinningGpuTest.cpp
     LINK wxl-vulkan-render-m2 wxl-vulkan-dep-doctest)
+target_include_directories(wxl-vulkan-render-m2-gpu-tests PRIVATE ${PROJECT_SOURCE_DIR}/tests)
 
 wxl_vulkan_add_test(wxl-vulkan-render-gpu-tests SOURCES ${wxl_vulkan_render_tests}/CoreGpuTest.cpp LINK wxl-vulkan-render-core wxl-vulkan-dep-doctest wxl-vulkan-dep-vma)
 wxl_vulkan_add_hlsl(wxl-vulkan-render-gpu-tests SOURCE ${wxl_vulkan_render_tests}/Triangle.hlsl ENTRY VsMain STAGE vs NAME kTriangleVs)
@@ -358,7 +359,7 @@ if(NOT WXL_VULKAN_MODERN_SCENE_DIR AND EXISTS "${PROJECT_SOURCE_DIR}/../wxl-mode
 endif()
 set(WXL_VULKAN_GRADE_BLP ""
     CACHE FILEPATH "A retail colour grading table (BLP2 strip) the colour grading test also grades with")
-find_path(WXL_VULKAN_SDK_INCLUDE_DIR wxl/abi/Light.h DOC "The WarcraftXL SDK's include folder, for the colour grading test")
+find_path(WXL_VULKAN_SDK_INCLUDE_DIR wxl/abi/Light.h DOC "The WarcraftXL SDK's include folder, for the colour grading and fog tests")
 if(WXL_VULKAN_MODERN_SCENE_DIR AND EXISTS "${WXL_VULKAN_MODERN_SCENE_DIR}/shaders/native/grade.hlsl" AND WXL_VULKAN_SDK_INCLUDE_DIR)
     set(wxl_vulkan_grade_root "${CMAKE_BINARY_DIR}/native-tests")
     set(wxl_vulkan_grade_spv "${wxl_vulkan_grade_root}/wxl-modern-scene/shaders/grade.spv")
@@ -379,9 +380,11 @@ if(WXL_VULKAN_MODERN_SCENE_DIR AND EXISTS "${WXL_VULKAN_MODERN_SCENE_DIR}/shader
 endif()
 
 # The same for wxl-modern-adt's retail height fog (its shaders/native/fog.hlsl, which includes its
-# shaders/RetailFog.hlsli, into the same folder of the test's own), over a depth of known values, against its CPU twin
-# (src/fog/RetailFogModel.cpp and RetailFogPixel.hpp, the fog style by src/fog/FogStyles.cpp).
-if(WXL_VULKAN_MODERN_ADT_DIR AND EXISTS "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/native/fog.hlsl")
+# shaders/RetailFog.hlsli, into the same folder of the test's own), over a depth of known values, against its CPU twin:
+# the record and the fog style of wxl-modern-scene (src/fog/RetailFogModel.cpp, src/fog/FogStyles.cpp), shaded by
+# wxl-modern-adt's src/fog/RetailFogPixel.hpp.
+if(WXL_VULKAN_MODERN_ADT_DIR AND EXISTS "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/native/fog.hlsl" AND WXL_VULKAN_MODERN_SCENE_DIR
+   AND EXISTS "${WXL_VULKAN_MODERN_SCENE_DIR}/src/fog/RetailFogModel.cpp" AND WXL_VULKAN_SDK_INCLUDE_DIR)
     set(wxl_vulkan_fog_root "${CMAKE_BINARY_DIR}/native-tests")
     set(wxl_vulkan_fog_spv "${wxl_vulkan_fog_root}/wxl-modern-adt/shaders/fog.spv")
     add_custom_command(OUTPUT "${wxl_vulkan_fog_spv}"
@@ -392,12 +395,14 @@ if(WXL_VULKAN_MODERN_ADT_DIR AND EXISTS "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/na
         COMMENT "native program wxl-modern-adt/fog (fog test) -> SPIR-V"
         VERBATIM)
     add_custom_target(wxl-vulkan-native-fog-program DEPENDS "${wxl_vulkan_fog_spv}")
-    wxl_vulkan_add_test(wxl-vulkan-native-fog-tests SOURCES ${wxl_vulkan_render_tests}/NativeFogTest.cpp "${WXL_VULKAN_MODERN_ADT_DIR}/src/fog/RetailFogModel.cpp"
-                "${WXL_VULKAN_MODERN_ADT_DIR}/src/fog/FogStyles.cpp" LINK wxl-vulkan-render wxl-vulkan-dep-doctest)
-    target_include_directories(wxl-vulkan-native-fog-tests PRIVATE "${WXL_VULKAN_MODERN_ADT_DIR}/src")
+    wxl_vulkan_add_test(wxl-vulkan-native-fog-tests SOURCES ${wxl_vulkan_render_tests}/NativeFogTest.cpp
+                "${WXL_VULKAN_MODERN_SCENE_DIR}/src/fog/RetailFogModel.cpp" "${WXL_VULKAN_MODERN_SCENE_DIR}/src/light/FogModel.cpp"
+                "${WXL_VULKAN_MODERN_SCENE_DIR}/src/fog/FogStyles.cpp" LINK wxl-vulkan-render wxl-vulkan-dep-doctest)
+    target_include_directories(wxl-vulkan-native-fog-tests PRIVATE "${WXL_VULKAN_MODERN_SCENE_DIR}/src" "${WXL_VULKAN_SDK_INCLUDE_DIR}"
+                               "${WXL_VULKAN_MODERN_ADT_DIR}/src/fog")
     add_dependencies(wxl-vulkan-native-fog-tests wxl-vulkan-native-fog-program)
     target_compile_definitions(wxl-vulkan-native-fog-tests PRIVATE "WXL_HOST_NATIVE_TEST_ROOT=\"${wxl_vulkan_fog_root}\"")
-    message(STATUS "wxl-vulkan: fog test against ${WXL_VULKAN_MODERN_ADT_DIR}")
+    message(STATUS "wxl-vulkan: fog test against ${WXL_VULKAN_MODERN_ADT_DIR} and ${WXL_VULKAN_MODERN_SCENE_DIR}")
 endif()
 
 # The same for wxl-modern-adt's volumetric fog (its four programs shaders/native/vfog_*.hlsl, three compute and a

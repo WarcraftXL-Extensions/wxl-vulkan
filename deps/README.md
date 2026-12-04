@@ -12,6 +12,7 @@ SHA-256 is that of the GitHub tag archive (`https://github.com/<repo>/archive/re
 | `doctest/` | v2.5.3 | MIT | doctest/doctest | `doctest/doctest.h LICENSE.txt README.md` | `174ebc4e769928959614789c5b4e9c3d0a0f81a62bb608756b127bfebfb21331` | both |
 | `unordered_dense/` | v5.3.3 | MIT | martinus/unordered_dense | `include/ LICENSE README.md` | `862605ef21424c6c92881aac4cf8f09c3abd91c80588446c83892583228eca67` | x64 |
 | `entt/` | v4.0.0 (downloaded on 2026-11-22) | MIT | skypjack/entt | `single_include/entt/entt.hpp` as `include/entt/entt.hpp`, `LICENSE README.md` | `32a2ff2c72cb047dfd57306006ef238820b70da7c6ce4e7e8a507ac63365212e` | x64 |
+| `StormLib/` | v9.40 | MIT (bundled zlib, bzip2, LZMA SDK, LibTomCrypt, LibTomMath, lookup3: zlib, BSD-style or public domain) | ladislav-zezula/StormLib | `src/` without `DllMain.*`, `SBaseDumpData.cpp`, `wdk/`, `lzma/C/LzFindMt.c`, `lzma/C/Threads.c`, `pklib/crc32.c`, `zlib/compress_zlib.c`; `LICENSE README.md` | `f80b08bae168888702a4251312d6c2279f487673df611c2b5ef4f395e810c3b1` | x64 (tools and tests only) |
 
 The Vulkan base: copied from an earlier private Vulkan renderer, whose `VERSION` files name the upstream commit; no tag
 archive was downloaded, so the SHA-256 given is the kept file's own.
@@ -34,4 +35,6 @@ To update one: download the new tag archive into an empty folder, replace the fo
 Build settings (deps/CMakeLists.txt):
 - volk: `VOLK_NO_DEVICE_PROTOTYPES` (device entry points only through each device's table).
 - Vulkan-Headers: `VK_USE_PLATFORM_WIN32_KHR`.
+- StormLib: `_7ZIP_ST BZ_STRICT_ANSI UNICODE _UNICODE` (wide archive paths), `__STORMLIB_NO_STATIC_LINK__` for its users,
+  linked to `wininet`. Only `wxl-vulkan-mpq` (tools/mpq) links it: the offline tools and the tests, never the plugin.
 - Compiled libraries use the `/arch:SSE4.2` base (`-msse4.2 -mpopcnt` with clang).

@@ -23,6 +23,9 @@ target_include_directories(wxl-host-vulkan64 PRIVATE src)
 target_link_libraries(wxl-host-vulkan64 PRIVATE wxl-vulkan-render WarcraftXLHost::protocol WarcraftXLHost::capture)
 wxl_vulkan_target_options(wxl-host-vulkan64)
 
-# tools/BuildShadersMain.cpp (wxl-host-vulkan-shaders64.exe, the plugin's pack of translated game shaders made from a game
-# folder) is not built here: it mounts the game's archives through the host's file system (wxl/host/assets/FileSystem.hpp,
-# the wxl-host-assets library), which the WarcraftXLHost package does not carry.
+# wxl-host-vulkan-shaders64.exe: the plugin's pack of translated game shaders made from a game folder, off line. It reads the
+# game's archives through wxl-vulkan-mpq (tools/mpq), which the DLL above never links.
+add_executable(wxl-host-vulkan-shaders64 tools/BuildShadersMain.cpp)
+target_link_libraries(wxl-host-vulkan-shaders64 PRIVATE wxl-vulkan-render-legacy wxl-vulkan-mpq)
+wxl_vulkan_target_options(wxl-host-vulkan-shaders64)
+wxl_vulkan_wide_main(wxl-host-vulkan-shaders64)
