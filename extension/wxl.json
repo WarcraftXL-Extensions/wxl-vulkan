@@ -1,0 +1,28 @@
+{
+  "manifest": 1,
+  "permissions": {
+    "low_level": true
+  },
+  "extension": {
+    "id": "wxl-vulkan",
+    "version": "1.2.0",
+    "abi": "1.2",
+    "entry": "wxl-vulkan.dll",
+    "load": "engine",
+    "hooks": [
+      {
+        "target": "CreateGxDevice"
+      },
+      {
+        "target": "CGWorldFrame::RenderWorld"
+      },
+      {
+        "target": "CGxDeviceD3d::IReleaseD3dResources"
+      },
+      {
+        "target": "CGxDeviceD3d::Draw"
+      }
+    ]
+  },
+  "license": "LicenseRef-Proprietary"
+}
