@@ -289,8 +289,9 @@ TEST_CASE("FrameTools GPU: BlueNoise upload, HalfResDepth + BilateralUpsample ed
     rhi::Device& device = context.Device();
     rhi::Allocator& allocator = context.Allocator();
 
-    auto framesRes = core::Frames::Create(device, allocator, context.Graphics(), core::FramesDesc());
+    // The bindless set outlives the frames: their deferred work frees its slots when they end.
     auto bindlessRes = core::Bindless::Create(device, core::BindlessDesc());
+    auto framesRes = core::Frames::Create(device, allocator, context.Graphics(), core::FramesDesc());
     REQUIRE(static_cast<bool>(framesRes));
     REQUIRE(static_cast<bool>(bindlessRes));
     core::Frames& frames = *framesRes.Value();

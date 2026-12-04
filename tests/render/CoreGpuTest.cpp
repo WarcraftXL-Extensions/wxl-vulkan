@@ -95,8 +95,9 @@ TEST_CASE("the core draws off screen on every GPU that meets the floor") {
         rhi::Allocator& allocator = context.Allocator();
         INFO("GPU ", device.Adapter().name);
 
-        auto framesResult = core::Frames::Create(device, allocator, context.Graphics(), core::FramesDesc());
+        // The bindless set outlives the frames: their deferred work frees its slots when they end.
         auto bindlessResult = core::Bindless::Create(device, core::BindlessDesc());
+        auto framesResult = core::Frames::Create(device, allocator, context.Graphics(), core::FramesDesc());
         REQUIRE(framesResult);
         REQUIRE(bindlessResult);
         core::Frames& frames = *framesResult.Value();
