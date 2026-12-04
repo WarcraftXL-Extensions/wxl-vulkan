@@ -2,7 +2,7 @@
 // its shaders/RetailFog.hlsli, built here by DXC with the flags of NativeShaders.cmake, as that extension's build does), run
 // by the runner (replay/NativePasses.cpp) over the window's depth (kNativePassReadsDepth) and blended by its alpha
 // (kNativePassBlend), against its CPU twin: the record made by wxl-modern-scene's src/fog/RetailFogModel.cpp (the fog the
-// scene publishes in wxl.scene.fog, held by its tests to the retail disassembly), the fog style applied by its
+// scene publishes in wxl.scene.fog, held by its tests to numbers worked out by hand), the fog style applied by its
 // src/fog/FogStyles.cpp, then shaded by wxl-modern-adt's src/fog/RetailFogPixel.hpp (the pixel's position from the depth,
 // the blend, held by that extension's tests to its Direct3D 9 program).
 //

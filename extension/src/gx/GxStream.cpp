@@ -76,7 +76,7 @@ namespace
         "DeviceUnk82", "DeviceUnk83",
     };
 
-    // CGxDevice fields (decompile of CGxDeviceD3d::Draw 0x006A3620 in the x86 client; fork CGxDevice.h).
+    // CGxDevice fields read by CGxDeviceD3d::Draw (0x006A3620 in the x86 client).
     constexpr uint32_t kContext = 0xF58; ///< m_context: no context, no D3D draw
     constexpr uint32_t kIntF5C  = 0xF5C; ///< set, no D3D draw either
     // CGxBatch: m_primType +0, m_start +4, m_count +8. CGxBuf: m_pool +8, m_size +0x14. CGxPool: m_target +8,
