@@ -8,7 +8,7 @@ find_package(WarcraftXL 1.2 CONFIG REQUIRED)
 
 # The GX stream observer's core and the GX capture (split by responsibility in capture/), without the SDK runtime: the extension and the
 # tests share it.
-add_library(wxl-vulkan-capture STATIC src/gx/GxStream.cpp
+add_library(wxl-vulkan-capture STATIC src/gx/GxStream.cpp src/gx/GxStreamFormat.cpp
     src/gx/capture/CaptureCosts.cpp
     src/gx/capture/CaptureDraws.cpp
     src/gx/capture/CaptureEvents.cpp
@@ -49,6 +49,7 @@ set(wxl_vulkan_sources src/Module.cpp src/SwitchHost.cpp src/gx/GxBridge.cpp src
     src/gx/nativem2/NativeM2AnimSync.cpp src/gx/nativem2/NativeM2Attachments.cpp
     src/gx/nativem2/NativeM2DrawBatch.cpp src/gx/nativem2/NativeM2DrawBatchDoodad.cpp
     src/gx/nativem2/NativeM2DrawBypass.cpp src/gx/nativem2/NativeM2Eligibility.cpp src/gx/nativem2/NativeM2Flush.cpp
+    src/gx/nativem2/NativeM2InstanceDeltas.cpp
     src/gx/nativem2/NativeM2Lighting.cpp src/gx/nativem2/NativeM2Textures.cpp
     src/gx/SceneTags.cpp)
 

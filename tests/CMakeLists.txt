@@ -25,7 +25,7 @@ target_include_directories(wxl-vulkan-device-slots-x86 PRIVATE "${PROJECT_SOURCE
 # A present's way to the screen accounted on made-up frame statistics (the switch's display).
 wxl_vulkan_add_test(wxl-vulkan-switch-latency-x86 SOURCES extension/SwitchLatencyTest.cpp LINK wxl-vulkan-switch wxl-vulkan-dep-doctest STANDARD 20)
 
-# extension/GxSwitchTest.cpp (with extension/GxSwitchRig.hpp and HostPortOverLink.hpp), the Vulkan
+# extension/GxSwitchTest.cpp (with its cases in extension/GxSwitch*Test.inl, extension/GxSwitchRig.hpp and HostPortOverLink.hpp), the Vulkan
 # switch from end to end without Wow.exe, is not built here: it drives the host's engine (wxl-host64.exe) with this plugin
 # loaded through the host's terminal link (wxl/host/terminal/TerminalLink.hpp, the wxl-host-terminal-link library), which the
 # WarcraftXLHost package does not carry.

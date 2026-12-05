@@ -100,6 +100,8 @@ namespace {
 } // namespace
 
 // The test cases by subject. doctest runs them sorted by file name then line: the file names keep the order
-// of the cases.
+// of the cases. The *Check.inl files hold no case: they define the GPU case's sections, so they come before it.
 #include "FrameToolsBlueNoiseTest.inl"
+#include "FrameToolsHalfResDepthCheck.inl"
+#include "FrameToolsPyramidCheck.inl"
 #include "FrameToolsGpuPassTest.inl"
