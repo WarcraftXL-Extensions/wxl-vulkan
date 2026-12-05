@@ -49,6 +49,7 @@ wxl_vulkan_add_library(wxl-vulkan-render-frame
         src/frame/RenderTargets.cpp
         src/frame/FrameGraph.cpp
         src/frame/PostProcess.cpp
+        src/frame/PostProcessPasses.cpp
         src/frame/FrameTools.cpp
         src/frame/FrameToolsBlueNoise.cpp
         src/frame/FrameToolsPasses.cpp
@@ -116,8 +117,12 @@ wxl_vulkan_add_library(wxl-vulkan-render-m2
         wxl-vulkan-world
         wxl-vulkan-animation)
 target_link_libraries(wxl-vulkan-render-m2 PRIVATE wxl-vulkan-dep-vma wxl-vulkan-dep-unordered-dense)
-wxl_vulkan_add_hlsl(wxl-vulkan-render-m2 SOURCE src/m2/M2.hlsl ENTRY VsM2 STAGE vs NAME kM2Vs)
-wxl_vulkan_add_hlsl(wxl-vulkan-render-m2 SOURCE src/m2/M2.hlsl ENTRY PsM2 STAGE ps NAME kM2Ps)
+# M2.hlsl includes the parts of its own folder.
+set(wxl_vulkan_m2_shader_parts
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/m2/M2Common.hlsli
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/m2/M2Pixel.hlsli)
+wxl_vulkan_add_hlsl(wxl-vulkan-render-m2 SOURCE src/m2/M2.hlsl ENTRY VsM2 STAGE vs NAME kM2Vs DEPENDS ${wxl_vulkan_m2_shader_parts})
+wxl_vulkan_add_hlsl(wxl-vulkan-render-m2 SOURCE src/m2/M2.hlsl ENTRY PsM2 STAGE ps NAME kM2Ps DEPENDS ${wxl_vulkan_m2_shader_parts})
 target_compile_definitions(wxl-vulkan-render-m2 PRIVATE UNICODE _UNICODE)
 
 wxl_vulkan_add_library(wxl-vulkan-render-legacy
@@ -139,11 +144,13 @@ wxl_vulkan_add_library(wxl-vulkan-render-legacy
         wxl-vulkan-dep-spirv-headers
         wxl-vulkan-dep-unordered-dense)
 target_link_libraries(wxl-vulkan-render-legacy PRIVATE WarcraftXLHost::kernels)
-# The fixed-function DX9 pipeline compiled to SPIR-V.
+# The fixed-function DX9 pipeline compiled to SPIR-V (Dx9Fixed.hlsl includes its two halves from its own folder).
 set(wxl_vulkan_fixed_headers
     ${CMAKE_CURRENT_SOURCE_DIR}/include/wxl/vulkan/render/legacy/Shared.h
     ${CMAKE_CURRENT_SOURCE_DIR}/include/wxl/vulkan/render/legacy/Dx9Interface.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/wxl/vulkan/render/legacy/Dx9Fixed.h)
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/wxl/vulkan/render/legacy/Dx9Fixed.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/legacy/Dx9FixedVertex.hlsli
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/legacy/Dx9FixedPixel.hlsli)
 wxl_vulkan_add_hlsl(wxl-vulkan-render-legacy SOURCE src/legacy/Dx9Fixed.hlsl ENTRY FixedVs STAGE vs NAME kDx9FixedVs
     INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/include DEPENDS ${wxl_vulkan_fixed_headers})
 wxl_vulkan_add_hlsl(wxl-vulkan-render-legacy SOURCE src/legacy/Dx9Fixed.hlsl ENTRY FixedPs STAGE ps NAME kDx9FixedPs
@@ -184,6 +191,7 @@ wxl_vulkan_add_library(wxl-vulkan-render
         src/replay/Pools.cpp
         src/replay/SceneDepth.cpp
         src/replay/Setup.cpp
+        src/replay/SetupResources.cpp
         src/replay/Shaders.cpp
         src/replay/SkinBlpParser.cpp
         src/replay/SkinSheetCache.cpp

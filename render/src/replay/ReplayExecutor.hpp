@@ -1,68 +1,16 @@
 // The Vulkan executor of a GX stream: every chunk of the stream (state, programs, textures, pools, targets, draws)
 // is applied to the Vulkan core, one frame at a time.
 //
-// Split by role over Setup.cpp, LiveFrames.cpp, DeviceFault.cpp, StreamState.cpp, Shaders.cpp, Textures.cpp, Pools.cpp,
-// Targets.cpp, SceneDepth.cpp, Copies.cpp, Draws.cpp, DrawState.cpp, NativePasses.cpp, NativeVolumes.cpp,
-// NativeStamps.cpp, NativeImages.cpp, NativeScene.cpp, FrameStats.cpp and OfflineReplay.cpp.
+// Split by role over Setup.cpp, SetupResources.cpp, LiveFrames.cpp, DeviceFault.cpp, StreamState.cpp, Shaders.cpp,
+// Textures.cpp, Pools.cpp, Targets.cpp, SceneDepth.cpp, Copies.cpp, Draws.cpp, DrawState.cpp, NativePasses.cpp,
+// NativeVolumes.cpp, NativeStamps.cpp, NativeImages.cpp, NativeScene.cpp, FrameStats.cpp and OfflineReplay.cpp.
+// The headers and forward declarations it is declared with are in ReplayDependencies.hpp.
 
 #pragma once
 
-#include <windows.h>
-
-#include <algorithm>
-#include <chrono>
-#include <cstdio>
-#include <memory>
-#include <span>
-#include <string>
-#include <vector>
-
-#include <ankerl/unordered_dense.h>
-
-#include "wxl/host/capture/Format.hpp"
-#include "wxl/host/capture/Stream.hpp"
-#include "wxl/vulkan/render/GpuTelemetry.hpp"
-#include "wxl/vulkan/render/GxReplay.hpp"
-#include "wxl/vulkan/render/GxSession.hpp"
-#include "wxl/vulkan/render/SharedImage.hpp"
-#include "wxl/vulkan/render/core/Bindless.hpp"
-#include "wxl/vulkan/render/core/Frames.hpp"
-#include "wxl/vulkan/render/core/GpuTrail.hpp"
-#include "wxl/vulkan/render/core/Pipelines.hpp"
-#include "wxl/vulkan/render/core/Ring.hpp"
-#include "wxl/vulkan/render/core/Timeline.hpp"
-#include "wxl/vulkan/render/legacy/Dx9Fixed.hpp"
-#include "wxl/vulkan/render/legacy/Dx9Interface.h"
-#include "wxl/vulkan/render/legacy/Dx9Program.hpp"
-#include "wxl/vulkan/render/legacy/Dx9ShaderLibrary.hpp"
-#include "wxl/vulkan/render/legacy/Dx9Translate.hpp"
-#include "wxl/vulkan/render/native/NativeInterface.h"
-#include "wxl/vulkan/render/native/NativeShaders.hpp"
-#include "wxl/vulkan/render/rhi/Adapter.hpp"
-#include "wxl/vulkan/render/rhi/Device.hpp"
-#include "wxl/vulkan/render/rhi/Instance.hpp"
-#include "wxl/vulkan/render/rhi/Memory.hpp"
-#include "replay/Common.hpp"
-#include "replay/FixedPipeline.hpp"
-#include "replay/GxConstants.hpp"
-#include "replay/GxMapping.hpp"
-#include "replay/ReplayTypes.hpp"
-#include "replay/Resources.hpp"
-#include "replay/TexelFormats.hpp"
-
-namespace wxl::vulkan::render {
-    namespace m2 {
-        class M2AssetCache;
-        class M2Renderer;
-    }
-}
+#include "replay/ReplayDependencies.hpp"
 
 namespace wxl::vulkan::render::replay {
-
-    namespace skin {
-        struct ParsedRecipe;
-        class SheetCache;
-    }
 
     class ReplayExecutor final : public cap::StreamSink {
     public:
@@ -178,7 +126,7 @@ namespace wxl::vulkan::render::replay {
         static constexpr uint32_t kPassStamps   = 128;
         static constexpr uint32_t kNativeStamps = 32;
 
-        // --- Setup and teardown (Setup.cpp)
+        // --- Setup and teardown (Setup.cpp, SetupResources.cpp)
         bool CreateBackbuffer(uint32_t w, uint32_t h);
         bool CreateDummyTexture();
         void Shutdown();
