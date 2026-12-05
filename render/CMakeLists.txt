@@ -173,6 +173,7 @@ wxl_vulkan_add_library(wxl-vulkan-render
         src/replay/Copies.cpp
         src/replay/DeviceFault.cpp
         src/replay/Draws.cpp
+        src/replay/DrawPrograms.cpp
         src/replay/DrawState.cpp
         src/replay/FixedPipeline.cpp
         src/replay/FrameStats.cpp

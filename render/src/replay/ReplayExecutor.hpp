@@ -74,10 +74,14 @@ namespace wxl::vulkan::render::replay {
         bool OnStretch(uint64_t destId, const int32_t (&destRect)[4], const int32_t (&srcRect)[4],
                        uint32_t level, uint32_t face) override;
 
-        // --- Draws (Draws.cpp, DrawState.cpp)
+        // --- Draws (Draws.cpp, DrawPrograms.cpp, DrawState.cpp)
         bool OnDraw(const cap::DrawRecord& draw) override;
         void NoteTexGen(const legacy::Dx9FixedDesc& desc);
         bool DrawOne(const cap::DrawRecord& draw);
+        void NoteVisualSun(const cap::DrawRecord& draw, bool fixedVs, bool fixedPs);
+        const TranslatedShader* DrawProgram(uint64_t id, const char* stage);
+        void DrawModules(core::GraphicsPipelineDesc& desc, const TranslatedShader* vsProg,
+                         const TranslatedShader* psProg, const shaders::Dx9Push& push) const;
 
         // --- Native passes (NativePasses.cpp, NativeVolumes.cpp, NativeStamps.cpp, NativeImages.cpp, NativeScene.cpp)
         bool OnNativePass(const cap::NativePassView& pass) override;
