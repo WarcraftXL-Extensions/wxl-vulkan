@@ -7,7 +7,7 @@
 //   wxl-vulkan-render-producer --section <name> [--adapter <index|vvvv:dddd>] [--exe <path>] [--no-validation]
 //
 // Exit: 0 every frame drawn without a validation message; 1 a failure or a message; 2 bad arguments; 7 the adapter
-// named does not exist or does not meet the floor.
+// named does not exist or does not meet the floor; 8 no GPU meets the floor (or Vulkan has no driver).
 
 #include "GpuRig.hpp"
 #include "SharedTestLayout.hpp"
@@ -129,7 +129,8 @@ int main(int argc, char** argv) {
     auto contextResult = Context::Create(options, log);
 
     if (!contextResult) {
-        return Fail(1, contextResult.Failure().what);
+        const bool noGpu = contextResult.Failure().code == VK_ERROR_FEATURE_NOT_PRESENT;
+        return Fail(noGpu ? 8 : 1, contextResult.Failure().what);
     }
 
     Context& context = *contextResult.Value();

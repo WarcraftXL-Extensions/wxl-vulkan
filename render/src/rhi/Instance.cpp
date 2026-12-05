@@ -132,6 +132,10 @@ namespace wxl::vulkan::render::rhi {
 
         const VkResult result = vkCreateInstance(&info, nullptr, &instance->m_instance);
 
+        if (result == VK_ERROR_INCOMPATIBLE_DRIVER) {
+            return Error { "no GPU: the Vulkan loader finds no driver (vkCreateInstance: VK_ERROR_INCOMPATIBLE_DRIVER)", result };
+        }
+
         if (result != VK_SUCCESS) {
             return Error { std::format("vkCreateInstance failed: {}", ResultString(result)), result };
         }

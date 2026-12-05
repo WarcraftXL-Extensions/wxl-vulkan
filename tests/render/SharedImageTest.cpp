@@ -5,7 +5,8 @@
 // Every frame's colour encodes its number; every frame is checked. The producer runs under the validation layer and
 // fails on any message. Each case runs on GPU 0 and GPU 1 when they meet the floor. Nothing opens a window.
 // A GPU the 32-bit DXGI does not list (wine's lists fewer adapters than Vulkan), or whose D3D11 does not implement NT
-// shared handles (wine's 32-bit one), is skipped; with none left the test exits 77, which ctest reports as skipped.
+// shared handles (wine's 32-bit one), is skipped, and so is every GPU when Vulkan has none that meets the floor; with
+// none left the test exits 77, which ctest reports as skipped.
 //
 //   wxl-vulkan-render-shared-x86 --producer <wxl-vulkan-render-producer.exe>
 
@@ -28,7 +29,7 @@ using namespace wxl::vulkan::render::test;
 namespace {
     std::wstring g_producer;
     uint32_t g_ran = 0;      ///< GPUs a case ran on, over every case
-    uint32_t g_unlisted = 0; ///< GPUs skipped because DXGI does not list them or cannot share with them
+    uint32_t g_unlisted = 0; ///< GPUs skipped: DXGI does not list them or cannot share with them, or Vulkan has none
     constexpr uint32_t kWidth = 1920;
     constexpr uint32_t kHeight = 1080;
     constexpr uint32_t kFrames = 120;
@@ -54,7 +55,7 @@ namespace {
 
     struct Outcome {
         bool skipped = false;
-        bool unlisted = false; ///< skipped: no adapter with the host's LUID, or no NT shared handles
+        bool unlisted = false; ///< skipped: no adapter with the host's LUID, no NT shared handles, or no Vulkan GPU
         std::string why;
         uint32_t checked = 0;
         uint32_t wrong = 0;
@@ -123,7 +124,8 @@ namespace {
             WaitForSingleObject(process.hProcess, 30000);
             DWORD code = 0;
             GetExitCodeProcess(process.hProcess, &code);
-            out.skipped = code == 7;
+            out.skipped = code == 7 || code == 8;
+            out.unlisted = code == 8;
             out.why = s->error;
             finish();
             return out;
