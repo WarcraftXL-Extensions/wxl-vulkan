@@ -119,7 +119,7 @@ namespace wxl::vulkan::extension::gx::nativem2::detail
             }
             const uint32_t elDoodadKey       = ReadAt<uint32_t>(el, kElementDoodadKeyOff);
             const float    elAlpha           = ReadAt<float>(el, kElementAlphaOff);
-            const bool     elIsModernLodFade = (elDoodadKey & kModernM2FadeMask) == kModernM2FadeMark;
+            const bool     elIsModernLodFade = wxl::m2::drawtag::IsTag(elDoodadKey);
             const float    effAlpha          = ReadAt<float>(model, kModelEffectiveAlphaOff);
             const float    fadeAlpha         = ReadAt<float>(model, kModelFadeAlphaOff);
             const uint8_t  fadeByte          = ComputeQuantizedFadeAlpha(elAlpha, elIsModernLodFade, effAlpha, fadeAlpha);

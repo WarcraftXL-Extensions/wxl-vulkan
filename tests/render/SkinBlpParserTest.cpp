@@ -41,7 +41,7 @@ namespace {
 
 TEST_CASE("SkinBlpParser: parses SKN1 recipe with path and inline layers") {
     std::vector<uint8_t> rec(12, 0);
-    Put32(rec, 0, kRecipeMagic);
+    Put32(rec, 0, wxl::m2::skinsheet::kRecipeMagic);
     Put16(rec, 4, 2048);
     Put16(rec, 6, 1024);
     Put16(rec, 8, 2);

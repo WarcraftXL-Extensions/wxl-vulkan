@@ -9,17 +9,7 @@
 namespace wxl::vulkan::render::replay::skin {
 
     namespace {
-        uint32_t Rd32(const uint8_t* p) {
-            uint32_t v;
-            std::memcpy(&v, p, 4);
-            return v;
-        }
-
-        uint16_t Rd16(const uint8_t* p) {
-            uint16_t v;
-            std::memcpy(&v, p, 2);
-            return v;
-        }
+        namespace recipe = wxl::m2::skinsheet;
 
         uint64_t Fnv64(const uint8_t* data, size_t size) {
             uint64_t h = 0xCBF29CE484222325ull;
@@ -45,26 +35,30 @@ namespace wxl::vulkan::render::replay::skin {
 
     bool ParseSkinRecipe(const uint8_t* data, size_t size, ParsedRecipe& out) {
         out = {};
-        if (!data || size < 12 || Rd32(data) != kRecipeMagic) return false;
-        const uint32_t w          = Rd16(data + 4);
-        const uint32_t h          = Rd16(data + 6);
-        const uint32_t layerCount = Rd16(data + 8);
-        const uint32_t flags      = Rd16(data + 10);
+        recipe::RecipeHeader header;
+        if (!data || size < sizeof header) return false;
+        std::memcpy(&header, data, sizeof header);
+        if (header.magic != recipe::kRecipeMagic) return false;
+        const uint32_t w          = header.width;
+        const uint32_t h          = header.height;
+        const uint32_t layerCount = header.layerCount;
         if (!w || !h || w > 4096 || h > 4096) return false;
 
         out.width         = w;
         out.height        = h;
-        out.retailOverlay = (flags & 1u) != 0;
+        out.retailOverlay = (header.flags & recipe::kFlagRetailOverlay) != 0;
         out.layers.reserve((std::min)(layerCount, 128u));
 
-        size_t at = 12;
-        for (uint32_t i = 0; i < layerCount && at + 16 <= size; ++i) {
-            const uint8_t  kind      = data[at + 0];
-            const uint8_t  blend     = data[at + 1];
-            const Rect     rect      = { Rd16(data + at + 2), Rd16(data + at + 4), Rd16(data + at + 6), Rd16(data + at + 8) };
-            const uint16_t pathLen   = Rd16(data + at + 10);
-            const uint32_t inlineLen = Rd32(data + at + 12);
-            at += 16;
+        size_t at = sizeof header;
+        for (uint32_t i = 0; i < layerCount && at + sizeof(recipe::LayerHeader) <= size; ++i) {
+            recipe::LayerHeader head;
+            std::memcpy(&head, data + at, sizeof head);
+            const uint8_t  kind      = head.kind;
+            const uint8_t  blend     = head.blend;
+            const Rect     rect      = { head.x, head.y, head.w, head.h };
+            const uint16_t pathLen   = head.pathLength;
+            const uint32_t inlineLen = head.inlineLength;
+            at += sizeof head;
             if (at + pathLen + inlineLen > size) break;
 
             const std::string_view path(reinterpret_cast<const char*>(data + at), pathLen);

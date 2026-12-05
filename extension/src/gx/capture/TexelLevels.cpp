@@ -7,6 +7,8 @@
 #include "gx/capture/StateDeltas.hpp"
 #include "gx/capture/CaptureCosts.hpp"
 
+#include <wxl/m2/SkinSheetRecipe.hpp>
+
 #include <unordered_map>
 
 namespace wxl::vulkan::extension::gx::capture_internal
@@ -256,14 +258,15 @@ namespace wxl::vulkan::extension::gx::capture_internal
             userFunc(0 /*Lock*/, texW, texH, 0, 0, userArg, &pitch, &texels);
             callbackQpc += QpcNow() - c0;
         }
-        // Host-composed skin sheet recipe handed on Lock (magic 'S' in high byte of pitch, format 'SKN1' = 0x534B4E31u).
-        if (!tiled && texels && (pitch & 0xFF000000u) == 0x53000000u)
+        // A skin-sheet recipe handed on Lock (wxl/m2/SkinSheetRecipe.hpp): the pitch's high byte announces it, its low
+        // three bytes give its size; the level carries it with the recipe's magic as its format.
+        if (!tiled && texels && (pitch & 0xFF000000u) == wxl::m2::skinsheet::kRecipePitchMask)
         {
             const uint32_t recipeBytes = pitch & 0x00FFFFFFu;
             if (recipeBytes > 0 && recipeBytes <= (4u << 20))
             {
                 ReserveBlock(out, sizeof(cap::TextureLevel) + recipeBytes);
-                uint8_t* dst = PutLevel(out, 0, 0, texW, texH, 0x534B4E31u, recipeBytes);
+                uint8_t* dst = PutLevel(out, 0, 0, texW, texH, wxl::m2::skinsheet::kRecipeMagic, recipeBytes);
                 if (dst) std::memcpy(dst, texels, recipeBytes);
                 out.format = srcFmt;
             }

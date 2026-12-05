@@ -6,7 +6,7 @@
 # capture, settings) and the SDK; nothing of terminal/ or of the engine is reached.
 find_package(WarcraftXL 1.2 CONFIG REQUIRED)
 
-# The GX stream observer's core and the GX capture (split by responsibility in capture/), without the SDK: the extension and the
+# The GX stream observer's core and the GX capture (split by responsibility in capture/), without the SDK runtime: the extension and the
 # tests share it.
 add_library(wxl-vulkan-capture STATIC src/gx/GxStream.cpp
     src/gx/capture/CaptureCosts.cpp
@@ -25,7 +25,7 @@ add_library(wxl-vulkan-capture STATIC src/gx/GxStream.cpp
     src/gx/capture/TexelLevels.cpp
     src/gx/capture/TextureRecords.cpp)
 target_include_directories(wxl-vulkan-capture PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(wxl-vulkan-capture PUBLIC WarcraftXLHost::protocol WarcraftXLHost::capture)
+target_link_libraries(wxl-vulkan-capture PUBLIC WarcraftXLHost::protocol WarcraftXLHost::capture wxl-vulkan-sdk-contracts)
 wxl_vulkan_target_options(wxl-vulkan-capture STANDARD 20)
 wxl_vulkan_ms_asm(wxl-vulkan-capture)
 

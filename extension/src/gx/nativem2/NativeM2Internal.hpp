@@ -4,6 +4,7 @@
 
 #include "wxl/host/capture/NativeM2.hpp"
 
+#include <wxl/m2/DrawTag.hpp>
 #include <wxl/offsets/CM2Model.hpp>
 #include <wxl/offsets/CM2Scene.hpp>
 #include <wxl/offsets/CM2SceneRender.hpp>
@@ -168,9 +169,6 @@ namespace wxl::vulkan::extension::gx::nativem2::detail
     inline constexpr size_t   kM2BatchMaterialIdxOff = 0x0A;
     inline constexpr uint32_t kMaxNativeM2Bones      = 256u;
 
-    // wxl-modern-m2 LOD / fade tag sentinels.
-    inline constexpr uint32_t kModernM2FadeMark  = 0xA5000000u;
-    inline constexpr uint32_t kModernM2FadeMask  = 0xFF000000u;
     inline constexpr uint32_t kMaxDoodadSlots     = wxl::host::capture::kNativeM2MaxDrawWords * 64u;
     inline constexpr uint32_t kMaxBatchInstances  = 4096u;
     inline constexpr uint32_t kMaxLightingBuckets = 32u;

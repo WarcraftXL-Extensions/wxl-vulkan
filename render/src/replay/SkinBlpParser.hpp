@@ -1,9 +1,10 @@
 // Pure CPU BLP2 parser and SKN1 recipe decoder for the 64-bit GPU skin-sheet compositor:
 // prepares raw BC1/BC2/BC3 blocks (no CPU DXT decompression) or BGRA8 texels ready for Vulkan image upload,
-// and parses the compact SKN1 binary recipe emitted by the client.
+// and parses the SKN1 recipe the model extension hands on a texture lock (its framing: wxl/m2/SkinSheetRecipe.hpp).
 
 #pragma once
 
+#include "wxl/m2/SkinSheetRecipe.hpp"
 #include "wxl/vulkan/render/core/Blp2.hpp"
 
 #include <cstdint>
@@ -15,8 +16,6 @@ namespace wxl::vulkan::render::replay::skin {
 
     using PreparedMip = wxl::vulkan::render::core::PreparedMip;
     using PreparedBlp = wxl::vulkan::render::core::PreparedBlp;
-
-    constexpr uint32_t kRecipeMagic = 0x534B4E31u; // 'SKN1'
 
     struct Rect {
         uint32_t x = 0, y = 0, w = 0, h = 0;
@@ -44,7 +43,7 @@ namespace wxl::vulkan::render::replay::skin {
     /// Produces a stable cache key for an unnamed inline BLP buffer.
     std::string InlineLayerKey(const uint8_t* bytes, size_t size);
 
-    /// Parses a binary SKN1 recipe payload into its header and layer list.
+    /// Parses an SKN1 recipe (wxl::m2::skinsheet) into its header and layer list.
     bool ParseSkinRecipe(const uint8_t* data, size_t size, ParsedRecipe& out);
 
     /// Prepares a BLP2 buffer for GPU upload: keeps DXT1/DXT3/DXT5 as raw BC1/BC2/BC3 blocks and raw BGRA8 as-is,

@@ -28,6 +28,15 @@ message(STATUS "wxl-vulkan: ${WXL_VULKAN_ARCH} tree")
 # The host's package (wxl_docs: host/package.md): protocol, capture, kernels and, in x86, settings.
 find_package(WarcraftXLHost 1.2 CONFIG REQUIRED)
 
+# The SDK's self-contained M2 contracts (wxl/m2: the draw tag and the skin sheet recipe the model extension hands over),
+# read by both trees; headers only, nothing of the SDK's x86 runtime.
+find_path(WXL_VULKAN_SDK_INCLUDE_DIR wxl/m2/SkinSheetRecipe.hpp DOC "The WarcraftXL SDK's include folder")
+if(NOT WXL_VULKAN_SDK_INCLUDE_DIR)
+    message(FATAL_ERROR "wxl-vulkan: the WarcraftXL SDK's headers are missing (WXL_VULKAN_SDK_INCLUDE_DIR, or the SDK prefix on CMAKE_PREFIX_PATH)")
+endif()
+add_library(wxl-vulkan-sdk-contracts INTERFACE)
+target_include_directories(wxl-vulkan-sdk-contracts SYSTEM INTERFACE "${WXL_VULKAN_SDK_INCLUDE_DIR}")
+
 # A DLL is named after its target with every compiler: the host loads wxl-host-vulkan64.dll by that name, where
 # mingw-w64 would write libwxl-host-vulkan64.dll.
 set(CMAKE_SHARED_LIBRARY_PREFIX "")

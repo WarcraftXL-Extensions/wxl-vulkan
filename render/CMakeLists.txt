@@ -198,7 +198,7 @@ wxl_vulkan_add_library(wxl-vulkan-render
         wxl-vulkan-render-legacy
         wxl-vulkan-render-m2
         wxl-vulkan-render-native)
-target_link_libraries(wxl-vulkan-render PRIVATE wxl-vulkan-dep-vma WarcraftXLHost::kernels)
+target_link_libraries(wxl-vulkan-render PRIVATE wxl-vulkan-dep-vma WarcraftXLHost::kernels PUBLIC wxl-vulkan-sdk-contracts)
 # The native passes' vertex program (a full-screen triangle from SV_VertexID), a utility embedded like the
 # copies; their pixel programs are files (below).
 wxl_vulkan_add_hlsl(wxl-vulkan-render SOURCE src/native/NativeFullscreen.hlsl ENTRY VsMain STAGE vs NAME kNativeFullscreenVs)
@@ -378,7 +378,6 @@ if(NOT WXL_VULKAN_MODERN_SCENE_DIR AND EXISTS "${PROJECT_SOURCE_DIR}/../wxl-mode
 endif()
 set(WXL_VULKAN_GRADE_BLP ""
     CACHE FILEPATH "A retail colour grading table (BLP2 strip) the colour grading test also grades with")
-find_path(WXL_VULKAN_SDK_INCLUDE_DIR wxl/abi/Light.h DOC "The WarcraftXL SDK's include folder, for the colour grading and fog tests")
 if(WXL_VULKAN_MODERN_SCENE_DIR AND EXISTS "${WXL_VULKAN_MODERN_SCENE_DIR}/shaders/native/grade.hlsl" AND WXL_VULKAN_SDK_INCLUDE_DIR)
     set(wxl_vulkan_grade_root "${CMAKE_BINARY_DIR}/native-tests")
     set(wxl_vulkan_grade_spv "${wxl_vulkan_grade_root}/wxl-modern-scene/shaders/grade.spv")
