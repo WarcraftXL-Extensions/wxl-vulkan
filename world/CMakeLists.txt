@@ -6,6 +6,9 @@ wxl_vulkan_add_library(wxl-vulkan-world
     SOURCES
         src/WorldRegistry.cpp
         src/Culling.cpp
+        src/AdtAlphaMap.cpp
+        src/AdtMesh.cpp
+        src/AdtSynthetic.cpp
         src/AdtTile.cpp
     LINK
         wxl-vulkan-dep-entt

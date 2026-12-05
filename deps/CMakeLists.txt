@@ -4,6 +4,9 @@
 # --- Header-only, both architectures -------------------------------------------------------------------
 add_library(wxl-vulkan-dep-doctest INTERFACE)
 target_include_directories(wxl-vulkan-dep-doctest SYSTEM INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/doctest")
+# Test cases get unique names through __COUNTER__: clang 22 and later otherwise fall back to the line number, and
+# cases at the same line of two included .inl files clash.
+target_compile_definitions(wxl-vulkan-dep-doctest INTERFACE DOCTEST_COUNTER=__COUNTER__)
 
 if(NOT WXL_VULKAN_ARCH STREQUAL "x64")
     return()

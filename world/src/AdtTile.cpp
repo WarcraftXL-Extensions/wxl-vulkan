@@ -1,15 +1,16 @@
-// WoW 3.3.5a (WotLK) & split-ADT terrain tile parser and mesh builder.
+// Terrain tile parser for root ADT files and split _tex0 texture files.
 
 #include "wxl/vulkan/world/AdtTile.hpp"
+#include "AdtTileInternal.hpp"
 
 #include <algorithm>
 #include <bit>
-#include <cmath>
 #include <cstring>
 #include <format>
-#include <limits>
 
 namespace wxl::vulkan::world {
+
+    using namespace detail;
 
     namespace {
 
@@ -76,41 +77,6 @@ namespace wxl::vulkan::world {
                     outNames.emplace_back(reinterpret_cast<const char*>(payload.data() + pos), end - pos);
                 }
                 pos = end + 1u;
-            }
-        }
-
-        void DecodeChunkAlphaMaps(AdtChunkData& chunk, std::span<const uint8_t> mcalPayload, bool forceBigAlpha) noexcept {
-            for (uint32_t a = 0; a < 3u; ++a) {
-                std::memset(chunk.alphaMaps[a], 0, kAlphaMapBytes);
-            }
-            if (chunk.layerCount <= 1u || mcalPayload.empty()) {
-                return;
-            }
-
-            const uint32_t cappedLayers = std::min<uint32_t>(chunk.layerCount, kMaxLayersPerChunk);
-            for (uint32_t layerIdx = 1u; layerIdx < cappedLayers; ++layerIdx) {
-                const AdtLayer& layer = chunk.layers[layerIdx];
-                if ((layer.flags & AdtLayerFlags::UseAlphaMap) == 0u) {
-                    continue;
-                }
-                if (layer.alphaOffset >= mcalPayload.size()) {
-                    continue;
-                }
-
-                // Determine exact byte slice up to the next subsequent alpha offset (or end of MCAL).
-                size_t endOffset = mcalPayload.size();
-                for (uint32_t other = layerIdx + 1u; other < cappedLayers; ++other) {
-                    const AdtLayer& nextLayer = chunk.layers[other];
-                    if ((nextLayer.flags & AdtLayerFlags::UseAlphaMap) != 0u &&
-                        nextLayer.alphaOffset > layer.alphaOffset &&
-                        nextLayer.alphaOffset < endOffset) {
-                        endOffset = nextLayer.alphaOffset;
-                    }
-                }
-
-                const std::span<const uint8_t> slice =
-                    mcalPayload.subspan(layer.alphaOffset, endOffset - layer.alphaOffset);
-                (void)DecodeAdtAlphaMap(slice, layer.flags, chunk.alphaMaps[layerIdx - 1u], forceBigAlpha);
             }
         }
 
@@ -200,10 +166,9 @@ namespace wxl::vulkan::world {
             }
         }
 
-        int8_t QuantizeNormalComponent(float v) noexcept {
-            const float clamped = std::clamp(v, -1.0f, 1.0f);
-            return static_cast<int8_t>(std::lround(clamped * 127.0f));
-        }
+    } // namespace
+
+    namespace detail {
 
         void ResetChunk(AdtChunkData& chunk) noexcept {
             std::memset(&chunk, 0, sizeof(AdtChunkData));
@@ -221,7 +186,7 @@ namespace wxl::vulkan::world {
             }
         }
 
-    } // namespace
+    } // namespace detail
 
     uint32_t AdtTileData::ValidChunkCount() const noexcept {
         uint32_t total = 0u;
@@ -229,96 +194,6 @@ namespace wxl::vulkan::world {
             total += static_cast<uint32_t>(std::popcount(w));
         }
         return total;
-    }
-
-    void RecomputeChunkBounds(AdtChunkData& chunk) noexcept {
-        float minH = (std::numeric_limits<float>::max)();
-        float maxH = std::numeric_limits<float>::lowest();
-        for (uint32_t i = 0; i < kVerticesPerChunk; ++i) {
-            const float h = chunk.heights[i];
-            minH = (std::min)(minH, h);
-            maxH = (std::max)(maxH, h);
-        }
-        if (minH > maxH) {
-            minH = 0.0f;
-            maxH = 0.0f;
-        }
-
-        chunk.minBounds[0] = chunk.basePos[0] - kChunkSize;
-        chunk.maxBounds[0] = chunk.basePos[0];
-        chunk.minBounds[1] = chunk.basePos[1] - kChunkSize;
-        chunk.maxBounds[1] = chunk.basePos[1];
-        chunk.minBounds[2] = chunk.basePos[2] + minH;
-        chunk.maxBounds[2] = chunk.basePos[2] + maxH;
-    }
-
-    bool DecodeAdtAlphaMap(std::span<const uint8_t> mcalSlice,
-                           uint32_t layerFlags,
-                           uint8_t outAlpha[kAlphaMapBytes],
-                           bool forceBigAlpha) noexcept {
-        if (!outAlpha) {
-            return false;
-        }
-        std::memset(outAlpha, 0, kAlphaMapBytes);
-        if (mcalSlice.empty()) {
-            return false;
-        }
-
-        // Format 1: RLE-compressed MCAL (WotLK MCLY flags & 0x200).
-        if ((layerFlags & AdtLayerFlags::AlphaMapCompressed) != 0u) {
-            size_t inPos = 0u;
-            size_t outPos = 0u;
-            while (outPos < kAlphaMapBytes && inPos < mcalSlice.size()) {
-                const uint8_t ctrl = mcalSlice[inPos++];
-                const bool fill = (ctrl & 0x80u) != 0u;
-                const size_t count = static_cast<size_t>(ctrl & 0x7Fu);
-                if (count == 0u) {
-                    continue;
-                }
-                const size_t clampedCount = (std::min)(count, kAlphaMapBytes - outPos);
-                if (fill) {
-                    if (inPos >= mcalSlice.size()) {
-                        return false;
-                    }
-                    const uint8_t val = mcalSlice[inPos++];
-                    std::memset(outAlpha + outPos, val, clampedCount);
-                    outPos += clampedCount;
-                } else {
-                    const size_t avail = (std::min)(clampedCount, mcalSlice.size() - inPos);
-                    if (avail == 0u) {
-                        return false;
-                    }
-                    std::memcpy(outAlpha + outPos, mcalSlice.data() + inPos, avail);
-                    inPos += avail;
-                    outPos += avail;
-                }
-            }
-            return outPos == kAlphaMapBytes;
-        }
-
-        // Format 2: Uncompressed 8-bit 4096-byte MCAL (big alpha).
-        if (forceBigAlpha || mcalSlice.size() >= kAlphaMapBytes) {
-            if (mcalSlice.size() < kAlphaMapBytes) {
-                return false;
-            }
-            std::memcpy(outAlpha, mcalSlice.data(), kAlphaMapBytes);
-            return true;
-        }
-
-        // Format 3: 4-bit packed 2048-byte MCAL (low nibble = even pixel, high nibble = odd pixel).
-        constexpr size_t kPackedBytes = kAlphaMapBytes / 2u; // 2048
-        if (mcalSlice.size() >= kPackedBytes) {
-            for (size_t i = 0; i < kPackedBytes; ++i) {
-                const uint8_t packed = mcalSlice[i];
-                const uint8_t lo = static_cast<uint8_t>(packed & 0x0Fu);
-                const uint8_t hi = static_cast<uint8_t>((packed >> 4u) & 0x0Fu);
-                outAlpha[i * 2u + 0u] = static_cast<uint8_t>((lo << 4u) | lo);
-                outAlpha[i * 2u + 1u] = static_cast<uint8_t>((hi << 4u) | hi);
-            }
-            return true;
-        }
-
-        return false;
     }
 
     bool ParseAdt(std::span<const uint8_t> bytes,
@@ -508,238 +383,6 @@ namespace wxl::vulkan::world {
         }
 
         return true;
-    }
-
-    void FillSyntheticAdtTile(int32_t tileX, int32_t tileY, AdtTileData& tile, const SyntheticAdtDesc& desc) {
-        ResetTile(tile, tileX, tileY);
-        tile.version = 18u;
-        tile.textureNames = {
-            "Tileset\\Synthetic\\Grass.blp",
-            "Tileset\\Synthetic\\Dirt.blp",
-            "Tileset\\Synthetic\\Rock.blp",
-            "Tileset\\Synthetic\\Snow.blp",
-        };
-
-        const float tileOriginX = kMapOriginOffset - static_cast<float>(tileY) * kTileSize;
-        const float tileOriginY = kMapOriginOffset - static_cast<float>(tileX) * kTileSize;
-
-        // Smooth rolling hills function H(x, y) and its analytic gradient (dH/dx, dH/dy).
-        const float freq = desc.hillFrequency;
-        const float amp = desc.hillAmplitude;
-        auto evalHeight = [&](float wx, float wy) -> float {
-            const float lx = wx - tileOriginX;
-            const float ly = wy - tileOriginY;
-            return desc.baseHeight
-                 + amp * (0.60f * std::sin(lx * freq) * std::cos(ly * freq)
-                        + 0.25f * std::sin((lx + ly) * freq * 1.7f)
-                        + 0.15f * std::cos((lx - ly) * freq * 2.3f));
-        };
-        auto evalNormal = [&](float wx, float wy, float outN[3]) {
-            const float lx = wx - tileOriginX;
-            const float ly = wy - tileOriginY;
-            const float dHdx = amp * (0.60f * freq * std::cos(lx * freq) * std::cos(ly * freq)
-                                    + 0.25f * freq * 1.7f * std::cos((lx + ly) * freq * 1.7f)
-                                    - 0.15f * freq * 2.3f * std::sin((lx - ly) * freq * 2.3f));
-            const float dHdy = amp * (-0.60f * freq * std::sin(lx * freq) * std::sin(ly * freq)
-                                    + 0.25f * freq * 1.7f * std::cos((lx + ly) * freq * 1.7f)
-                                    + 0.15f * freq * 2.3f * std::sin((lx - ly) * freq * 2.3f));
-            float nx = -dHdx;
-            float ny = -dHdy;
-            float nz = 1.0f;
-            const float invLen = 1.0f / std::sqrt(nx * nx + ny * ny + nz * nz);
-            outN[0] = nx * invLen;
-            outN[1] = ny * invLen;
-            outN[2] = nz * invLen;
-        };
-
-        for (uint32_t cy = 0; cy < kAdtChunksPerSide; ++cy) {
-            for (uint32_t cx = 0; cx < kAdtChunksPerSide; ++cx) {
-                const uint32_t chunkIdx = cy * kAdtChunksPerSide + cx;
-                AdtChunkData& chunk = tile.chunks[chunkIdx];
-                ResetChunk(chunk);
-                chunk.cx = static_cast<uint8_t>(cx);
-                chunk.cy = static_cast<uint8_t>(cy);
-                chunk.flags = AdtChunkFlags::DoNotFixAlpha;
-                chunk.areaId = 1u;
-                chunk.basePos[0] = tileOriginX - static_cast<float>(cy) * kChunkSize;
-                chunk.basePos[1] = tileOriginY - static_cast<float>(cx) * kChunkSize;
-                chunk.basePos[2] = desc.baseHeight;
-
-                if (desc.populateCenterHole && cx == desc.holeChunkX && cy == desc.holeChunkY) {
-                    chunk.holes = desc.holeMask;
-                }
-
-                // Populate 145 MCVT heights and MCNR normals in exact interleaved order.
-                for (uint32_t row = 0; row < kOuterGridSize; ++row) {
-                    for (uint32_t col = 0; col < kOuterGridSize; ++col) {
-                        const uint32_t v = row * 17u + col;
-                        const float wx = chunk.basePos[0] - static_cast<float>(row) * kUnitSize;
-                        const float wy = chunk.basePos[1] - static_cast<float>(col) * kUnitSize;
-                        chunk.heights[v] = evalHeight(wx, wy) - chunk.basePos[2];
-                        float n[3];
-                        evalNormal(wx, wy, n);
-                        chunk.normals[v * 3u + 0u] = QuantizeNormalComponent(n[0]);
-                        chunk.normals[v * 3u + 1u] = QuantizeNormalComponent(n[1]);
-                        chunk.normals[v * 3u + 2u] = QuantizeNormalComponent(n[2]);
-                    }
-                    if (row < kInnerGridSize) {
-                        for (uint32_t col = 0; col < kInnerGridSize; ++col) {
-                            const uint32_t v = row * 17u + 9u + col;
-                            const float wx = chunk.basePos[0] - (static_cast<float>(row) + 0.5f) * kUnitSize;
-                            const float wy = chunk.basePos[1] - (static_cast<float>(col) + 0.5f) * kUnitSize;
-                            chunk.heights[v] = evalHeight(wx, wy) - chunk.basePos[2];
-                            float n[3];
-                            evalNormal(wx, wy, n);
-                            chunk.normals[v * 3u + 0u] = QuantizeNormalComponent(n[0]);
-                            chunk.normals[v * 3u + 1u] = QuantizeNormalComponent(n[1]);
-                            chunk.normals[v * 3u + 2u] = QuantizeNormalComponent(n[2]);
-                        }
-                    }
-                }
-
-                // 4 texture layers with smooth height/slope alpha splat maps.
-                chunk.layerCount = 4u;
-                for (uint32_t l = 0; l < 4u; ++l) {
-                    chunk.layers[l].textureId = l;
-                    chunk.layers[l].flags = (l == 0u) ? 0u : AdtLayerFlags::UseAlphaMap;
-                    chunk.layers[l].alphaOffset = (l == 0u) ? 0u : (l - 1u) * kAlphaMapBytes;
-                    chunk.layers[l].effectId = l;
-                }
-
-                const float safeAmp = (std::max)(std::abs(amp), 1.0f);
-                for (uint32_t ay = 0; ay < kAlphaMapResolution; ++ay) {
-                    const float fy = static_cast<float>(ay) / static_cast<float>(kAlphaMapResolution - 1u);
-                    const float wx = chunk.basePos[0] - fy * kChunkSize;
-                    for (uint32_t ax = 0; ax < kAlphaMapResolution; ++ax) {
-                        const float fx = static_cast<float>(ax) / static_cast<float>(kAlphaMapResolution - 1u);
-                        const float wy = chunk.basePos[1] - fx * kChunkSize;
-                        const float relH = (evalHeight(wx, wy) - desc.baseHeight) / safeAmp; // ~[-1, +1]
-                        float n[3];
-                        evalNormal(wx, wy, n);
-                        const float slope = 1.0f - std::clamp(n[2], 0.0f, 1.0f);
-
-                        // Layer 1 (dirt): mid-low elevations + gentle variation
-                        const float wDirt = std::clamp(0.45f - 0.55f * relH, 0.0f, 0.85f);
-                        // Layer 2 (rock): steeper slopes
-                        const float wRock = std::clamp(slope * 3.5f, 0.0f, 0.90f);
-                        // Layer 3 (snow): high peaks
-                        const float wSnow = std::clamp((relH - 0.35f) * 1.6f, 0.0f, 1.0f);
-
-                        const float sum = wDirt + wRock + wSnow;
-                        const float normScale = (sum > 1.0f) ? (1.0f / sum) : 1.0f;
-
-                        const size_t px = static_cast<size_t>(ay) * kAlphaMapResolution + ax;
-                        chunk.alphaMaps[0][px] = static_cast<uint8_t>(std::lround(wDirt * normScale * 255.0f));
-                        chunk.alphaMaps[1][px] = static_cast<uint8_t>(std::lround(wRock * normScale * 255.0f));
-                        chunk.alphaMaps[2][px] = static_cast<uint8_t>(std::lround(wSnow * normScale * 255.0f));
-                    }
-                }
-
-                RecomputeChunkBounds(chunk);
-                tile.SetChunkValid(chunkIdx);
-            }
-        }
-    }
-
-    std::unique_ptr<AdtTileData> MakeSyntheticAdtTile(int32_t tileX, int32_t tileY, const SyntheticAdtDesc& desc) {
-        auto tile = std::make_unique<AdtTileData>();
-        FillSyntheticAdtTile(tileX, tileY, *tile, desc);
-        return tile;
-    }
-
-    void BuildChunkMesh(const AdtChunkData& chunk,
-                        std::vector<TerrainVertex>& outVertices,
-                        std::vector<uint32_t>& outIndices) {
-        outVertices.clear();
-        outIndices.clear();
-        outVertices.resize(kVerticesPerChunk);
-
-        auto writeVertex = [&](uint32_t v, float col, float row) {
-            TerrainVertex& dst = outVertices[v];
-            dst.pos[0] = chunk.basePos[0] - row * kUnitSize;
-            dst.pos[1] = chunk.basePos[1] - col * kUnitSize;
-            dst.pos[2] = chunk.basePos[2] + chunk.heights[v];
-
-            float nx = static_cast<float>(chunk.normals[v * 3u + 0u]) / 127.0f;
-            float ny = static_cast<float>(chunk.normals[v * 3u + 1u]) / 127.0f;
-            float nz = static_cast<float>(chunk.normals[v * 3u + 2u]) / 127.0f;
-            const float lenSq = nx * nx + ny * ny + nz * nz;
-            if (lenSq > 1.0e-8f) {
-                const float invLen = 1.0f / std::sqrt(lenSq);
-                dst.normal[0] = nx * invLen;
-                dst.normal[1] = ny * invLen;
-                dst.normal[2] = nz * invLen;
-            } else {
-                dst.normal[0] = 0.0f;
-                dst.normal[1] = 0.0f;
-                dst.normal[2] = 1.0f;
-            }
-
-            dst.uv[0] = col;
-            dst.uv[1] = row;
-            dst.alphaUv[0] = col * (1.0f / 8.0f);
-            dst.alphaUv[1] = row * (1.0f / 8.0f);
-        };
-
-        for (uint32_t row = 0; row < kOuterGridSize; ++row) {
-            for (uint32_t col = 0; col < kOuterGridSize; ++col) {
-                writeVertex(row * 17u + col, static_cast<float>(col), static_cast<float>(row));
-            }
-            if (row < kInnerGridSize) {
-                for (uint32_t col = 0; col < kInnerGridSize; ++col) {
-                    writeVertex(row * 17u + 9u + col,
-                                static_cast<float>(col) + 0.5f,
-                                static_cast<float>(row) + 0.5f);
-                }
-            }
-        }
-
-        if (chunk.holes == 0xFFFFu) {
-            return;
-        }
-
-        outIndices.reserve(kMaxIndicesPerChunk);
-        for (uint32_t qy = 0; qy < kQuadsPerSide; ++qy) {
-            for (uint32_t qx = 0; qx < kQuadsPerSide; ++qx) {
-                const uint32_t holeBit = (qy / 2u) * 4u + (qx / 2u);
-                if ((chunk.holes & (1u << holeBit)) != 0u) {
-                    continue;
-                }
-
-                const uint32_t tl = qy * 17u + qx;
-                const uint32_t tr = tl + 1u;
-                const uint32_t c  = qy * 17u + 9u + qx;
-                const uint32_t bl = (qy + 1u) * 17u + qx;
-                const uint32_t br = bl + 1u;
-
-                // 4 triangles per quad radiating from inner center vertex, all oriented with +Z geometric normal.
-                outIndices.push_back(c); outIndices.push_back(tr); outIndices.push_back(tl);
-                outIndices.push_back(c); outIndices.push_back(br); outIndices.push_back(tr);
-                outIndices.push_back(c); outIndices.push_back(bl); outIndices.push_back(br);
-                outIndices.push_back(c); outIndices.push_back(tl); outIndices.push_back(bl);
-            }
-        }
-    }
-
-    void BuildTileBoundsSoA(const AdtTileData& tile, BoundsSoA& outBounds) {
-        outBounds.Clear();
-        outBounds.Reserve(kChunksPerTile);
-        for (uint32_t i = 0; i < kChunksPerTile; ++i) {
-            const AdtChunkData& chunk = tile.chunks[i];
-            WorldBounds wb;
-            wb.min[0] = chunk.minBounds[0];
-            wb.min[1] = chunk.minBounds[1];
-            wb.min[2] = chunk.minBounds[2];
-            wb.max[0] = chunk.maxBounds[0];
-            wb.max[1] = chunk.maxBounds[1];
-            wb.max[2] = chunk.maxBounds[2];
-
-            const bool drawable = tile.IsChunkValid(i) && (chunk.holes != 0xFFFFu);
-            const uint32_t visFlags = drawable
-                ? (VisibilityBits::Visible | VisibilityBits::Static | VisibilityBits::ShadowCaster)
-                : VisibilityBits::Culled;
-            outBounds.Push(EntityHandle{ i + 1u }, visFlags, wb);
-        }
     }
 
 } // namespace wxl::vulkan::world

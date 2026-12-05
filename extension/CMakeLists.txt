@@ -44,9 +44,11 @@ wxl_vulkan_target_options(wxl-vulkan-switch STANDARD 20)
 set(wxl_vulkan_sources src/Module.cpp src/SwitchHost.cpp src/gx/GxBridge.cpp src/gx/GxDeviceVk.cpp
     src/gx/device/GxDeviceCheck.cpp src/gx/device/GxDeviceCursor.cpp
     src/gx/device/GxDeviceOptions.cpp src/gx/device/GxDevicePresent.cpp
-    src/gx/device/GxDeviceResources.cpp src/gx/GxNative.cpp src/gx/NativeM2.cpp
+    src/gx/device/GxDeviceResources.cpp src/gx/GxNative.cpp src/gx/native/GxNativeEnv.cpp
+    src/gx/native/GxNativeWorld.cpp src/gx/NativeM2.cpp
     src/gx/nativem2/NativeM2AnimSync.cpp src/gx/nativem2/NativeM2Attachments.cpp
-    src/gx/nativem2/NativeM2Eligibility.cpp src/gx/nativem2/NativeM2Flush.cpp
+    src/gx/nativem2/NativeM2DrawBatch.cpp src/gx/nativem2/NativeM2DrawBatchDoodad.cpp
+    src/gx/nativem2/NativeM2DrawBypass.cpp src/gx/nativem2/NativeM2Eligibility.cpp src/gx/nativem2/NativeM2Flush.cpp
     src/gx/nativem2/NativeM2Lighting.cpp src/gx/nativem2/NativeM2Textures.cpp
     src/gx/SceneTags.cpp)
 

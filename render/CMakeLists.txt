@@ -23,6 +23,11 @@ wxl_vulkan_add_library(wxl-vulkan-render-core
         src/core/Frames.cpp
         src/core/GpuTrail.cpp
         src/core/Pipelines.cpp
+        src/core/PipelinesBuild.cpp
+        src/core/PipelinesKeys.cpp
+        src/core/PipelinesRefusals.cpp
+        src/core/PipelinesWarmFile.cpp
+        src/core/PipelinesWarmThread.cpp
         src/core/Ring.cpp
         src/core/Timeline.cpp
         src/GpuChoice.cpp
@@ -45,6 +50,8 @@ wxl_vulkan_add_library(wxl-vulkan-render-frame
         src/frame/FrameGraph.cpp
         src/frame/PostProcess.cpp
         src/frame/FrameTools.cpp
+        src/frame/FrameToolsBlueNoise.cpp
+        src/frame/FrameToolsPasses.cpp
         src/frame/LightGrid.cpp
     LINK
         wxl-vulkan-render-core)
@@ -70,7 +77,11 @@ target_compile_definitions(wxl-vulkan-render-frame PRIVATE UNICODE _UNICODE)
 # Native Vulkan 1.3 ADT terrain renderer (strictly acyclic: no wxl-vulkan-render/legacy/native dependency).
 wxl_vulkan_add_library(wxl-vulkan-render-terrain
     SOURCES
+        src/terrain/TerrainGrassPool.cpp
         src/terrain/TerrainRenderer.cpp
+        src/terrain/TerrainRendererPass.cpp
+        src/terrain/TerrainRendererPipeline.cpp
+        src/terrain/TerrainRendererUpload.cpp
     LINK
         wxl-vulkan-render-core
         wxl-vulkan-render-frame
@@ -113,10 +124,13 @@ wxl_vulkan_add_library(wxl-vulkan-render-legacy
     SOURCES
         src/legacy/Dx9Arithmetic.cpp
         src/legacy/Dx9Bls.cpp
+        src/legacy/Dx9Declarations.cpp
         src/legacy/Dx9Emitter.cpp
         src/legacy/Dx9Fixed.cpp
         src/legacy/Dx9Flow.cpp
+        src/legacy/Dx9Operands.cpp
         src/legacy/Dx9Program.cpp
+        src/legacy/Dx9Registers.cpp
         src/legacy/Dx9ShaderLibrary.cpp
         src/legacy/Dx9ShaderPack.cpp
         src/legacy/Dx9Texture.cpp
@@ -156,8 +170,12 @@ wxl_vulkan_add_library(wxl-vulkan-render
         src/replay/FixedPipeline.cpp
         src/replay/FrameStats.cpp
         src/replay/LiveFrames.cpp
+        src/replay/NativeFrameBlock.cpp
         src/replay/NativeImages.cpp
+        src/replay/NativeLinearDepth.cpp
         src/replay/NativeM2Host.cpp
+        src/replay/NativePassResources.cpp
+        src/replay/NativePassRun.cpp
         src/replay/NativePasses.cpp
         src/replay/NativeScene.cpp
         src/replay/NativeStamps.cpp
@@ -279,7 +297,8 @@ target_link_libraries(wxl-vulkan-gx-replay PRIVATE wxl-vulkan-render WarcraftXLH
 wxl_vulkan_target_options(wxl-vulkan-gx-replay)
 
 # The same capture's programmable draws on Direct3D 9 itself, timed (the reference for wxl-vulkan-gx-replay --draw-timings).
-add_executable(wxl-vulkan-gx-d3d9-time tools/GxD3d9TimeMain.cpp)
+add_executable(wxl-vulkan-gx-d3d9-time tools/GxD3d9TimeDevice.cpp tools/GxD3d9TimeDraw.cpp tools/GxD3d9TimeMain.cpp
+    tools/GxD3d9TimeStream.cpp)
 target_link_libraries(wxl-vulkan-gx-d3d9-time PRIVATE wxl-vulkan-render d3d9)
 wxl_vulkan_target_options(wxl-vulkan-gx-d3d9-time)
 
