@@ -348,8 +348,7 @@ target_compile_definitions(wxl-vulkan-gx-replay-tests PRIVATE "WXL_HOST_NATIVE_V
 # (tests/render/native-scene) built beside the native-volume ones: stest_show for wxl-host, stest_shared for a second
 # extension, wxl-shared-test.
 set(wxl_vulkan_scene_spv "")
-foreach(entry IN ITEMS "wxl-host;stest_show;ps;PsMain;" "wxl-shared-test;stest_shared;cs;CsMain;.cs"
-                      "wxl-shared-test;stest_media;cs;CsMain;.cs" "wxl-shared-test;stest_layer;cs;CsMain;.cs")
+foreach(entry IN ITEMS "wxl-host;stest_show;ps;PsMain;" "wxl-shared-test;stest_shared;cs;CsMain;.cs")
     list(GET entry 0 ext)
     list(GET entry 1 name)
     list(GET entry 2 stage)
@@ -439,12 +438,8 @@ if(WXL_VULKAN_MODERN_ADT_DIR AND EXISTS "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/na
     set(wxl_vulkan_vfog_root "${CMAKE_BINARY_DIR}/native-tests")
     set(wxl_vulkan_vfog_dir "${wxl_vulkan_vfog_root}/wxl-modern-adt/shaders")
     set(wxl_vulkan_vfog_spv "")
+    file(GLOB wxl_vulkan_vfog_includes CONFIGURE_DEPENDS "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/native/*.hlsli")
     set(wxl_vulkan_vfog_programs "vfog_noise|cs|CsMain|.cs" "vfog_inject|cs|CsMain|.cs" "vfog_integrate|cs|CsMain|.cs" "vfog_apply|ps|PsMain")
-    # wxl.fog v3's hooks (a checkout that has them): another extension's media in vfog_integrate_media.
-    if(EXISTS "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/native/vfog_integrate_media.hlsl")
-        list(APPEND wxl_vulkan_vfog_programs "vfog_integrate_media|cs|CsMain|.cs")
-        set(wxl_vulkan_vfog_hooks ON)
-    endif()
     foreach(entry_text IN LISTS wxl_vulkan_vfog_programs)
         string(REPLACE "|" ";" entry "${entry_text}")
         list(GET entry 0 name)
@@ -460,7 +455,7 @@ if(WXL_VULKAN_MODERN_ADT_DIR AND EXISTS "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/na
             COMMAND "${CMAKE_COMMAND}" -E make_directory "${wxl_vulkan_vfog_dir}"
             COMMAND "${WXL_VULKAN_DXC_EXECUTABLE}" -spirv -fspv-target-env=vulkan1.3 -HV 2021 -Zpr -O3 -WX -T ${stage}_6_6 -E ${main}
                     -Fo "${out}" "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/native/${name}.hlsl"
-            DEPENDS "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/native/${name}.hlsl" "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/native/volumetric.hlsli"
+            DEPENDS "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/native/${name}.hlsl" ${wxl_vulkan_vfog_includes}
                     "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/RetailFog.hlsli"
             COMMENT "native program wxl-modern-adt/${name} (volumetric fog test, ${stage}) -> SPIR-V"
             VERBATIM)
@@ -468,19 +463,10 @@ if(WXL_VULKAN_MODERN_ADT_DIR AND EXISTS "${WXL_VULKAN_MODERN_ADT_DIR}/shaders/na
     endforeach()
     add_custom_target(wxl-vulkan-native-volumetric-programs DEPENDS ${wxl_vulkan_vfog_spv})
     wxl_vulkan_add_test(wxl-vulkan-native-volumetric-tests SOURCES ${wxl_vulkan_render_tests}/NativeVolumetricTest.cpp "${WXL_VULKAN_MODERN_ADT_DIR}/src/fog/VolumetricFog.cpp"
-                "${WXL_VULKAN_MODERN_ADT_DIR}/src/fog/FogWallShape.cpp" LINK wxl-vulkan-render wxl-vulkan-dep-doctest)
+                "${WXL_VULKAN_MODERN_ADT_DIR}/src/fog/VolumetricFogTwin.cpp" "${WXL_VULKAN_MODERN_ADT_DIR}/src/fog/FogWallShape.cpp" LINK wxl-vulkan-render wxl-vulkan-dep-doctest)
     target_include_directories(wxl-vulkan-native-volumetric-tests PRIVATE "${WXL_VULKAN_MODERN_ADT_DIR}/src")
     add_dependencies(wxl-vulkan-native-volumetric-tests wxl-vulkan-native-volumetric-programs)
-    if(wxl_vulkan_vfog_hooks)
-        target_compile_definitions(wxl-vulkan-native-volumetric-tests PRIVATE WXL_HOST_VFOG_HOOKS)
-        add_dependencies(wxl-vulkan-native-volumetric-tests wxl-vulkan-native-scene-programs)
-    endif()
     target_compile_definitions(wxl-vulkan-native-volumetric-tests PRIVATE "WXL_HOST_NATIVE_TEST_ROOT=\"${wxl_vulkan_vfog_root}\"")
-    # A checkout with the volumetric fog's other sources (VFOG, liquid fog volumes) gets their cases too.
-    file(STRINGS "${WXL_VULKAN_MODERN_ADT_DIR}/src/fog/VolumetricFog.hpp" wxl_vulkan_vfog_sources REGEX "struct Sources")
-    if(wxl_vulkan_vfog_sources)
-        target_compile_definitions(wxl-vulkan-native-volumetric-tests PRIVATE WXL_HOST_VFOG_SOURCES=1)
-    endif()
     message(STATUS "wxl-vulkan: volumetric fog test against ${WXL_VULKAN_MODERN_ADT_DIR}")
 endif()
 

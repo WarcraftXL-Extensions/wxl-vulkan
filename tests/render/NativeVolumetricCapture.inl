@@ -1,5 +1,5 @@
 // Part of NativeVolumetricTest.cpp: the synthetic capture of a scene (its cells, its depths, the fog's
-// passes and hooks) and the file it is written to.
+// passes) and the file it is written to.
 
 namespace {
     struct Cell {
@@ -31,13 +31,6 @@ namespace {
     }
 
     uint32_t g_moved = 0;
-
-    // WXL_HOST_VFOG_HOOKS: wxl.fog v3's hooks as fog/FogWall.cpp WritePasses writes them, with another extension's programs
-    // (wxl-shared-test/stest_media, stest_layer): 0 none; 1 its media all zeros, 2 its media a fog of 0.02 a yard
-    // (vfog_integrate_media, input 2); 3 its near layer leaving everything (T 1, no light), 4 a red layer half over the
-    // scene 2 yards from the eye (vfog_apply's input 1, the layer's row after the block's at row 40.w).
-    int g_hook = 0;
-    constexpr uint32_t kLayerW = 32, kLayerH = 32;
 
     std::vector<uint8_t> Capture(uint32_t w, uint32_t h, uint32_t kCell, const Scene& sc, bool shot) {
         cap::Writer     w8;
@@ -168,73 +161,6 @@ namespace {
         };
         for (uint32_t k = 0; k < passCount; ++k) {
             const vol::Pass& p = passes[k];
-#ifdef WXL_HOST_VFOG_HOOKS
-            // The other extension's pass, then the fog's with its volume named (shared), as FogWall.cpp does.
-            auto shared = [&](const vol::Pass& base, const char* name, const char* volume, uint32_t size, const void* bytes, uint32_t bytesSize) {
-                cap::NativePassRecord record{};
-                record.abi        = cap::kNativePassAbi;
-                record.flags      = base.flags;
-                record.nameBytes  = static_cast<uint32_t>(std::strlen(name));
-                record.paramBytes = bytesSize;
-                record.inputCount = base.inputCount + 1;
-                std::memcpy(record.rect, base.rect, sizeof record.rect);
-                cap::NativePassInput inputs[5] = {};
-                std::string_view     strings[cap::kNativePassMaxInputs];
-                for (uint32_t i = 0; i < base.inputCount; ++i) {
-                    const uint64_t low = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(base.inputs[i].texture));
-                    inputs[i]          = { base.inputs[i].kind, base.inputs[i].sampler, (static_cast<uint64_t>(base.inputs[i].reserved) << 32) | low };
-                }
-                inputs[base.inputCount] = { cap::kNativeInputSharedVolume, cap::kNativeSamplerStorage,
-                                            cap::NativeStringInputId(static_cast<uint32_t>(std::strlen(volume)), size) };
-                strings[base.inputCount] = volume;
-                REQUIRE(cap::NativePassInvalid(record, inputs) == nullptr);
-                cap::WriteNativePass(w8, record, inputs, bytes, name, strings);
-            };
-            auto own = [&](const char* name, uint32_t number, uint32_t vw, uint32_t vh, uint32_t vd, const int32_t (&groups)[3], const void* bytes,
-                           uint32_t bytesSize) {
-                cap::NativePassRecord record{};
-                record.abi        = cap::kNativePassAbi;
-                record.flags      = cap::kNativePassCompute;
-                record.nameBytes  = static_cast<uint32_t>(std::strlen(name));
-                record.paramBytes = bytesSize;
-                record.inputCount = 1;
-                record.rect[0] = groups[0], record.rect[1] = groups[1], record.rect[2] = groups[2];
-                const cap::NativePassInput input = { cap::kNativeInputVolume, cap::kNativeSamplerStorage,
-                                                     cap::NativeVolumeId(number, cap::kNativeVolumeRgba16f, vw, vh, vd) };
-                REQUIRE(cap::NativePassInvalid(record, &input) == nullptr);
-                cap::WriteNativePass(w8, record, &input, bytes, name);
-            };
-            const uint32_t gridSize = static_cast<uint32_t>(cap::NativeVolumeId(0, 0, sc.grid.x, sc.grid.y, sc.grid.z) >> 32);
-            if ((g_hook == 1 || g_hook == 2) && k == 2) {
-                const float    fogA   = g_hook == 2 ? 0.02f : 0.0f;
-                const uint32_t m[8]   = { 0, 0, 0, 0, sc.grid.x, sc.grid.y, sc.grid.z, 0 };
-                float          mf[8];
-                std::memcpy(mf, m, sizeof m);
-                mf[0] = mf[1] = mf[2] = fogA * 0.5f;
-                mf[3] = fogA;
-                const int32_t groups[3] = { static_cast<int32_t>((sc.grid.x + 7) / 8), static_cast<int32_t>((sc.grid.y + 7) / 8), static_cast<int32_t>(sc.grid.z) };
-                own("wxl-shared-test/stest_media", 1, sc.grid.x, sc.grid.y, sc.grid.z, groups, mf, sizeof mf);
-                shared(p, vol::kIntegrateMediaProgram, "wxl-shared-test:1", gridSize, sc.params.rows, sc.params.Bytes());
-                continue;
-            }
-            if ((g_hook == 3 || g_hook == 4) && k == 3) {
-                const float red = g_hook == 4 ? 0.4f : 0.0f, left = g_hook == 4 ? 0.5f : 1.0f;
-                float       lf[12] = { red, 0.0f, 0.0f, left, 1.0e4f, 2.0f, 0.0f, 0.0f };
-                const uint32_t size[4] = { kLayerW, kLayerH, 0, 0 };
-                std::memcpy(lf + 8, size, sizeof size);
-                const int32_t groups[3] = { static_cast<int32_t>(kLayerW / 8), static_cast<int32_t>(kLayerH / 8), 1 };
-                own("wxl-shared-test/stest_layer", 2, kLayerW, kLayerH, 2, groups, lf, sizeof lf);
-                vol::Params apply = sc.params;
-                REQUIRE(apply.count < vol::kMaxRows);
-                apply.rows[apply.count][0] = static_cast<float>(kLayerW);
-                apply.rows[apply.count][1] = static_cast<float>(kLayerH);
-                apply.rows[40][3]          = static_cast<float>(apply.count);
-                ++apply.count;
-                shared(p, p.name, "wxl-shared-test:2", static_cast<uint32_t>(cap::NativeVolumeId(0, 0, kLayerW, kLayerH, 2) >> 32), apply.rows,
-                       apply.Bytes());
-                continue;
-            }
-#endif
             writePass(p, p.params ? static_cast<const void*>(sc.params.rows) : nullptr, p.params ? sc.params.Bytes() : 0u, 0);
         }
         if (shot) {

@@ -11,7 +11,7 @@
 //
 // A last case times the four programs on a 1920x1080 frame with the wall as shipped (noise and light on).
 //
-// WXL_HOST_VFOG_SOURCES (a checkout whose VolumetricFog.hpp has the other sources): the map's VFOG (a box and an ellipsoid,
+// The other sources: the map's VFOG (a box and an ellipsoid,
 // retail's material injection program) and a liquid fog volume ahead of the camera, added to the wall's froxels, plain
 // (mode 2) and lit (mode 1, their noises 0), with the wall and without it, against the same twin (SourceMedia); and the
 // cost with them as shipped. WXL_HOST_VFOG_SHOTS (a folder, in the environment): each case's image kept there
@@ -87,12 +87,9 @@ namespace {
         fog::wall::Shape shape;
         vol::Grid   grid;
         vol::Params params;
-#ifdef WXL_HOST_VFOG_SOURCES
         vol::Sources sources;
-#endif
     };
 
-#ifdef WXL_HOST_VFOG_SOURCES
     /// Ahead of the camera (3923.6, -104.6, 40) looking east: a box and an ellipsoid of the map's VFOG kind, a liquid fog.
     vol::Sources SourcesAhead(int mode, bool noise) {
         vol::Sources s;
@@ -171,7 +168,6 @@ namespace {
         s.vfogTiles[0] = 1.0f / scale, s.vfogTiles[1] = 2.0f / scale;
         return s;
     }
-#endif
 
     Scene Make(const Case& c, uint32_t w, uint32_t h) {
         Scene s;
@@ -211,7 +207,6 @@ namespace {
         }
         s.grid = vol::GridFor(w, h);
         uint32_t left = 0;
-#ifdef WXL_HOST_VFOG_SOURCES
         if (c.sources == 4) {
             // The town's centre, 408 yards inside the frontier, looking along the main street.
             v.camera[0] = 3612.8f, v.camera[1] = -104.6f, v.camera[2] = 110.0f;
@@ -237,7 +232,6 @@ namespace {
             REQUIRE(out == 0);
             return s;
         }
-#endif
         s.params = vol::Make(v, s.look, s.shape, s.grid, left);
         return s;
     }
